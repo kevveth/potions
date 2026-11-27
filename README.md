@@ -9,20 +9,22 @@ Status: designed, not built yet. Only the Claude status line script exists so fa
 Claude Code only shares your 5-hour and 7-day limit percentages with a status line script. This repo's script saves each Reading for the app and prints the Levels left under your prompt, for example `🧪 5h 62% · 7d 80% left`.
 
 1. Install `jq` if you don't have it: `brew install jq`.
-2. Add this to `~/.claude/settings.json`, merged with whatever is already there:
+2. Back up `~/.claude/settings.json`, then set its `statusLine` key, keeping every other key:
 
    ```json
    {
      "statusLine": {
        "type": "command",
-       "command": "~/Documents/projects/potions/scripts/claude-statusline.sh"
+       "command": "bash ~/Documents/projects/potions/scripts/claude-statusline.sh"
      }
    }
    ```
 
-3. Send any message in Claude Code. The status line appears after the first reply.
+   Claude Code runs only one status line command. If you already have one that you still want in the terminal, call this script from yours instead, passing it the same input and discarding its output.
 
-Percentages are only sent on Claude Pro, Max and Ultra plans.
+3. Send any message in Claude Code. The Reading is saved after the next reply.
+
+The Claude desktop app runs the status line in the background without showing it, so this works there too. Percentages are only sent on Claude Pro, Max and Ultra plans.
 
 ## What is stored locally
 

@@ -47,6 +47,8 @@ Claude Code passes JSON to a custom status line script after each reply. For Pro
 
 The user sets it up by hand (see [README](../README.md)). A one-click installer is deferred.
 
+The Claude desktop app runs the status line command in the background without displaying it. That was observed on 2026-11-27: a status line cache file was written at the exact minute only a desktop session was active. Claude Code runs only one status line command, so a user with an existing one either replaces it or calls this script from theirs.
+
 ### Codex: session logs
 
 Codex writes `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`. This includes runs started from Claude Code's Codex plugin, which have `originator: "Claude Code"`. Lines with `type: "event_msg"` and `payload.type: "token_count"` carry:
