@@ -5,8 +5,8 @@ import SwiftUI
 /// could be replaced (by a 3D version, say) without touching the rest.
 ///
 /// When the Level falls, the liquid springs to its new height. When it rises, it
-/// pours back in: usage within a Window only grows, so a Level rises only when its
-/// Window has refilled.
+/// pours back in, more slowly: usage within a Window only grows, so a Level rises
+/// only when its Window has refilled.
 struct PotionView: View {
     var level: Level
     var liquid: Color
@@ -22,10 +22,6 @@ struct PotionView: View {
 
     /// The Level as drawn, which follows `level` with an animation.
     @State private var shownPercent: Double
-    @State private var isPouring = false
-    /// Counts Level changes, so a finished pour can tell whether a newer change
-    /// has started since.
-    @State private var levelChanges = 0
 
     init(
         level: Level,
@@ -58,12 +54,7 @@ struct PotionView: View {
                 ZStack {
                     BottleShape().fill(backing)
                     BottleShape().fill(glass.opacity(0.15))
-                    LiquidView(
-                        percent: shownPercent,
-                        color: liquid,
-                        isPouring: isPouring,
-                        isAnimated: isAnimated
-                    )
+                    LiquidView(percent: shownPercent, color: liquid, isAnimated: isAnimated)
                     .saturation(isStale ? 0.3 : 1)
                     .opacity(isStale ? 0.45 : 1)
                     HighlightShape()
@@ -80,21 +71,10 @@ struct PotionView: View {
             }
         }
         .onChange(of: level) { old, new in
-            levelChanges += 1
-            // Nothing animates while the Potion is off screen: it jumps instead.
-            guard isAnimated else {
-                isPouring = false
-                shownPercent = new.percent
-                return
-            }
             let isRefill = new.percent > old.percent
-            let change = levelChanges
-            isPouring = isRefill
-            withAnimation(isRefill ? .pour : .levelSpring) {
+            // Nothing animates while the Potion is off screen: it jumps instead.
+            withAnimation(isAnimated ? (isRefill ? .pour : .levelSpring) : nil) {
                 shownPercent = new.percent
-            } completion: {
-                // A later change owns the stream now, so leave it alone.
-                if change == levelChanges { isPouring = false }
             }
         }
     }
@@ -105,12 +85,11 @@ private extension Animation {
     static let pour = Animation.easeInOut(duration: 1.8)
 }
 
-/// The liquid, its waving surface, bubbles and, while pouring, a stream from the
-/// neck. Animatable, so SwiftUI redraws it at each step of a Level change.
+/// The liquid, its waving surface and bubbles. Animatable, so SwiftUI redraws it at
+/// each step of a Level change.
 private struct LiquidView: View, Animatable {
     var percent: Double
     var color: Color
-    var isPouring: Bool
     var isAnimated: Bool
 
     nonisolated var animatableData: Double {
@@ -134,14 +113,8 @@ private struct LiquidView: View, Animatable {
     private func draw(in context: GraphicsContext, size: CGSize, time: TimeInterval) {
         let surface = size.height * (1 - fullHeight * percent / 100)
         let depth = size.height - surface
-        // Rougher while pouring, and flatter when the liquid is too shallow to wave.
-        let amplitude = min(size.height * 0.025 * (isPouring ? 2 : 1), depth / 2)
-
-        if isPouring {
-            let width = size.width * 0.12
-            let stream = CGRect(x: (size.width - width) / 2, y: 0, width: width, height: surface)
-            context.fill(Path(roundedRect: stream, cornerRadius: width / 2), with: .color(color))
-        }
+        // Flatter when the liquid is too shallow to wave.
+        let amplitude = min(size.height * 0.025, depth / 2)
         guard depth > 0.5 else { return }
 
         context.fill(
