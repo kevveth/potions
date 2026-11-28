@@ -78,8 +78,7 @@ struct ReadingStoreTests {
         store.updateDisplay()
 
         let potion = try #require(store.displayModel.potion(.claude, .fiveHour))
-        #expect(potion.refillsAt == received + 3600)
-        #expect(potion.timeUntilRefill == 3000)
+        #expect(potion.nextRefill == UpcomingRefill(at: received + 3600, timeLeft: 3000))
     }
 
     @Test(arguments: [3600.0, 3601, 90_000])
@@ -94,7 +93,7 @@ struct ReadingStoreTests {
         let potion = try #require(store.displayModel.potion(.claude, .fiveHour))
         #expect(potion.level == .full)
         #expect(!potion.level.isLow)
-        #expect(potion.refillsAt == nil)
+        #expect(potion.nextRefill == nil)
         #expect(potion.refillText == "refilled")
         // The other Window has not reset, so it keeps its Level.
         #expect(try #require(store.displayModel.potion(.claude, .sevenDay)).level.percent == 50)
@@ -110,7 +109,7 @@ struct ReadingStoreTests {
 
         let potion = try #require(store.displayModel.potion(.claude, .fiveHour))
         #expect(potion.level.percent == 70)
-        #expect(potion.refillsAt == clock.now + 3600)
+        #expect(potion.nextRefill?.at == clock.now + 3600)
     }
 
     @Test(arguments: [

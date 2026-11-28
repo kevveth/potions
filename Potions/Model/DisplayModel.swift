@@ -20,21 +20,26 @@ struct Level: Equatable, Sendable {
     var text: String { "\(Int(percent.rounded(.down)))%" }
 }
 
+/// A Refill that is still ahead.
+struct UpcomingRefill: Equatable, Sendable {
+    var at: Date
+    /// Seconds from the display's time to `at`.
+    var timeLeft: TimeInterval
+}
+
 /// What the UI shows for one Potion.
 struct PotionDisplay: Equatable, Sendable {
     var tool: Tool
     var window: Window
     var level: Level
-    /// When the Window next resets. Nil once that time has passed: the Potion has
-    /// refilled, and the next reset time is unknown until a new Reading arrives.
-    var refillsAt: Date?
-    /// Seconds from the display's time to `refillsAt`.
-    var timeUntilRefill: TimeInterval?
+    /// Nil once the Window's reset time has passed: the Potion has refilled, and
+    /// the next reset time is unknown until a new Reading arrives.
+    var nextRefill: UpcomingRefill?
 
     var refillText: String {
-        guard let timeUntilRefill else { return "refilled" }
+        guard let nextRefill else { return "refilled" }
         // Rounded up to whole minutes, so it never reads "0m" while time remains.
-        let minutes = Int((timeUntilRefill / 60).rounded(.up))
+        let minutes = Int((nextRefill.timeLeft / 60).rounded(.up))
         let (days, hours) = (minutes / 1440, minutes / 60 % 24)
         if days > 0 { return "refills in \(days)d \(hours)h" }
         if hours > 0 { return "refills in \(hours)h \(minutes % 60)m" }
@@ -48,8 +53,10 @@ extension PotionDisplay {
         self.window = window
         if now < windowReading.resetsAt {
             level = Level(percent: 100 - windowReading.percentUsed)
-            refillsAt = windowReading.resetsAt
-            timeUntilRefill = windowReading.resetsAt.timeIntervalSince(now)
+            nextRefill = UpcomingRefill(
+                at: windowReading.resetsAt,
+                timeLeft: windowReading.resetsAt.timeIntervalSince(now)
+            )
         } else {
             level = .full
         }

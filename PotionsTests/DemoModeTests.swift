@@ -27,7 +27,7 @@ struct DemoModeTests {
 
         #expect(store.displayModel.potions.count == 4)
         #expect(store.displayModel.hiddenTools.isEmpty)
-        #expect(store.displayModel.potions.allSatisfy { $0.refillsAt != nil })
+        #expect(store.displayModel.potions.allSatisfy { $0.nextRefill != nil })
     }
 
     @Test(arguments: Tool.allCases, Window.allCases)
