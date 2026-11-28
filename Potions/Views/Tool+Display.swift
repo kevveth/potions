@@ -1,6 +1,7 @@
 import SwiftUI
 
 extension Tool {
+    /// As the popover and VoiceOver show it.
     var name: String {
         switch self {
         case .claude: "Claude"
@@ -23,15 +24,6 @@ extension Tool {
                 ? Color(red: 0.00, green: 0.55, blue: 0.52)
                 : Color(red: 0.10, green: 0.82, blue: 0.76)
         case (.codex, true): Color(red: 0.58, green: 0.31, blue: 0.91)
-        }
-    }
-}
-
-extension Window {
-    var shortName: String {
-        switch self {
-        case .fiveHour: "5h"
-        case .sevenDay: "7d"
         }
     }
 }
