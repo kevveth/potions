@@ -91,6 +91,8 @@ final class ReadingStore {
     /// The CLI path the user set in settings for the Tool, if any.
     func cliPath(for tool: Tool) -> String? {
         // The paths live in the sources' locators, so this key path stands for them.
+        // Observation tracks key paths, not values, so a `let` works as the token
+        // that setCLIPath's withMutation marks changed.
         access(keyPath: \.liveSources)
         return liveSources.first { $0.tool == tool }?.locator.cliPath(for: tool.cliName)
     }
