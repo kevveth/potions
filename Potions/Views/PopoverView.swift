@@ -85,13 +85,13 @@ private struct ToolPotionsView: View {
         if let potion = model.potion(tool, window) {
             PotionView(
                 level: potion.level,
-                liquid: tool.liquidColor(isLow: potion.isLow),
+                liquid: tool.liquidColor(isLow: potion.level.isLow),
                 // Only the front Potion needs to hide what is behind it.
                 backing: window == .fiveHour ? Color(nsColor: .windowBackgroundColor) : .clear
             )
                 .accessibilityElement()
                 .accessibilityLabel("\(tool.name) \(window.shortName)")
-                .accessibilityValue("\(potion.levelText), \(potion.refillText)")
+                .accessibilityValue("\(potion.level.text), \(potion.refillText)")
         }
     }
 
@@ -99,7 +99,7 @@ private struct ToolPotionsView: View {
     private func details(_ window: Window) -> some View {
         if let potion = model.potion(tool, window) {
             VStack(spacing: 0) {
-                Text("\(window.shortName)  \(potion.levelText)")
+                Text("\(window.shortName)  \(potion.level.text)")
                     .font(window == .fiveHour ? .title3.bold() : .body.weight(.medium))
                 Text(potion.refillText)
                     .font(.caption)

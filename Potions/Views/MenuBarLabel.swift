@@ -27,7 +27,7 @@ private struct MenuBarImage: View {
     private var accessibilityText: String {
         guard !potions.isEmpty else { return "Potions: no Readings" }
         return potions
-            .map { "\($0.tool.name) 5h \(Int($0.level.rounded(.down)))%" }
+            .map { "\($0.tool.name) 5h \($0.level.text)" }
             .joined(separator: ", ")
     }
 
@@ -62,14 +62,14 @@ private struct MenuBarImage: View {
         let glass = Color(white: onLightBar ? 0.2 : 0.9)
         let content = HStack(spacing: 4) {
             if potions.isEmpty {
-                PotionView(level: 0, liquid: .clear, glass: glass, lineWidth: lineWidth)
+                PotionView(level: .empty, liquid: .clear, glass: glass, lineWidth: lineWidth)
                     .frame(width: potionSize.width, height: potionSize.height)
             }
             ForEach(potions, id: \.tool) { potion in
                 PotionView(
                     level: potion.level,
                     liquid: potion.tool.liquidColor(
-                        isLow: potion.isLow, onLightBar: onLightBar
+                        isLow: potion.level.isLow, onLightBar: onLightBar
                     ),
                     glass: glass,
                     lineWidth: lineWidth

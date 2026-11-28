@@ -1,22 +1,35 @@
 import Foundation
 
+/// The share of a Window still unused, from 0 (empty) to 100 (full). The Low rule
+/// and the percentage text live here, so every view uses the same ones.
+struct Level: Equatable, Sendable {
+    let percent: Double
+
+    /// Kept between 0 and 100.
+    init(percent: Double) {
+        self.percent = min(max(percent, 0), 100)
+    }
+
+    static let full = Level(percent: 100)
+    static let empty = Level(percent: 0)
+
+    /// Below 20.
+    var isLow: Bool { percent < 20 }
+
+    /// Rounded down, so a Low Potion never reads "20%".
+    var text: String { "\(Int(percent.rounded(.down)))%" }
+}
+
 /// What the UI shows for one Potion.
 struct PotionDisplay: Equatable, Sendable {
     var tool: Tool
     var window: Window
-    /// The share of the Window still unused, from 0 (empty) to 100 (full).
-    var level: Double
+    var level: Level
     /// When the Window next resets. Nil once that time has passed: the Potion has
     /// refilled, and the next reset time is unknown until a new Reading arrives.
     var refillsAt: Date?
     /// Seconds from the display's time to `refillsAt`.
     var timeUntilRefill: TimeInterval?
-
-    /// The Level has dropped below 20.
-    var isLow: Bool { level < 20 }
-
-    /// Rounded down, so a Low Potion never reads "20%".
-    var levelText: String { "\(Int(level.rounded(.down)))%" }
 
     var refillText: String {
         guard let timeUntilRefill else { return "refilled" }
@@ -34,11 +47,11 @@ extension PotionDisplay {
         self.tool = tool
         self.window = window
         if now < windowReading.resetsAt {
-            level = min(max(100 - windowReading.percentUsed, 0), 100)
+            level = Level(percent: 100 - windowReading.percentUsed)
             refillsAt = windowReading.resetsAt
             timeUntilRefill = windowReading.resetsAt.timeIntervalSince(now)
         } else {
-            level = 100
+            level = .full
         }
     }
 }
@@ -47,8 +60,7 @@ extension PotionDisplay {
 /// so the menu-bar image is rebuilt only when it would look different.
 struct MenuBarPotion: Equatable, Sendable {
     var tool: Tool
-    var level: Double
-    var isLow: Bool
+    var level: Level
 }
 
 /// Everything the UI shows, worked out from the latest Readings and the current time.
@@ -61,7 +73,7 @@ struct DisplayModel: Equatable, Sendable {
     var menuBarPotions: [MenuBarPotion] {
         potions
             .filter { $0.window == .fiveHour }
-            .map { MenuBarPotion(tool: $0.tool, level: $0.level, isLow: $0.isLow) }
+            .map { MenuBarPotion(tool: $0.tool, level: $0.level) }
     }
 
     func potion(_ tool: Tool, _ window: Window) -> PotionDisplay? {

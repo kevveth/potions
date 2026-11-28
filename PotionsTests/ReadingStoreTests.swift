@@ -39,8 +39,8 @@ struct ReadingStoreTests {
 
         store.receive(reading(.claude, fiveHourUsed: 40, sevenDayUsed: 10))
 
-        #expect(try #require(store.displayModel.potion(.claude, .fiveHour)).level == 60)
-        #expect(try #require(store.displayModel.potion(.claude, .sevenDay)).level == 90)
+        #expect(try #require(store.displayModel.potion(.claude, .fiveHour)).level.percent == 60)
+        #expect(try #require(store.displayModel.potion(.claude, .sevenDay)).level.percent == 90)
     }
 
     @Test(arguments: [(-5.0, 100.0), (0, 100), (100, 0), (130, 0)])
@@ -49,7 +49,7 @@ struct ReadingStoreTests {
 
         store.receive(reading(.codex, fiveHourUsed: percentUsed))
 
-        #expect(try #require(store.displayModel.potion(.codex, .fiveHour)).level == level)
+        #expect(try #require(store.displayModel.potion(.codex, .fiveHour)).level.percent == level)
     }
 
     @Test(arguments: [(79.0, false), (80, false), (80.5, true), (81, true), (100, true)])
@@ -58,7 +58,7 @@ struct ReadingStoreTests {
 
         store.receive(reading(.claude, fiveHourUsed: percentUsed))
 
-        #expect(try #require(store.displayModel.potion(.claude, .fiveHour)).isLow == isLow)
+        #expect(try #require(store.displayModel.potion(.claude, .fiveHour)).level.isLow == isLow)
     }
 
     @Test func sevenDayPotionsFollowTheSameLowRule() throws {
@@ -66,7 +66,7 @@ struct ReadingStoreTests {
 
         store.receive(reading(.codex, sevenDayUsed: 81))
 
-        #expect(try #require(store.displayModel.potion(.codex, .sevenDay)).isLow)
+        #expect(try #require(store.displayModel.potion(.codex, .sevenDay)).level.isLow)
     }
 
     @Test func potionShowsWhenItsWindowRefills() throws {
@@ -92,12 +92,12 @@ struct ReadingStoreTests {
         store.updateDisplay()
 
         let potion = try #require(store.displayModel.potion(.claude, .fiveHour))
-        #expect(potion.level == 100)
-        #expect(!potion.isLow)
+        #expect(potion.level == .full)
+        #expect(!potion.level.isLow)
         #expect(potion.refillsAt == nil)
         #expect(potion.refillText == "refilled")
         // The other Window has not reset, so it keeps its Level.
-        #expect(try #require(store.displayModel.potion(.claude, .sevenDay)).level == 50)
+        #expect(try #require(store.displayModel.potion(.claude, .sevenDay)).level.percent == 50)
     }
 
     @Test func aNewReadingAfterRefillReplacesTheFullLevel() throws {
@@ -109,7 +109,7 @@ struct ReadingStoreTests {
         store.receive(reading(.claude, fiveHourUsed: 30))
 
         let potion = try #require(store.displayModel.potion(.claude, .fiveHour))
-        #expect(potion.level == 70)
+        #expect(potion.level.percent == 70)
         #expect(potion.refillsAt == clock.now + 3600)
     }
 
@@ -135,7 +135,7 @@ struct ReadingStoreTests {
 
         store.receive(reading(.codex, fiveHourUsed: percentUsed))
 
-        #expect(try #require(store.displayModel.potion(.codex, .fiveHour)).levelText == text)
+        #expect(try #require(store.displayModel.potion(.codex, .fiveHour)).level.text == text)
     }
 
     // MARK: - Hidden Tools and the menu bar
@@ -173,8 +173,8 @@ struct ReadingStoreTests {
         store.receive(reading(.claude, fiveHourUsed: 25, sevenDayUsed: 2))
 
         #expect(store.displayModel.menuBarPotions == [
-            MenuBarPotion(tool: .claude, level: 75, isLow: false),
-            MenuBarPotion(tool: .codex, level: 15, isLow: true),
+            MenuBarPotion(tool: .claude, level: Level(percent: 75)),
+            MenuBarPotion(tool: .codex, level: Level(percent: 15)),
         ])
     }
 }

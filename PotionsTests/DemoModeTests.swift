@@ -18,7 +18,7 @@ struct DemoModeTests {
         try stride(from: 0, to: seconds, by: 2).map { _ in
             clock.advance(by: 2)
             store.tick()
-            return try #require(store.displayModel.potion(tool, window)).level
+            return try #require(store.displayModel.potion(tool, window)).level.percent
         }
     }
 
@@ -71,7 +71,7 @@ struct DemoModeTests {
         store.isDemoMode = true
 
         // Demo mode's Claude 5h Potion starts 28% used, not the earlier 99%.
-        #expect(try #require(store.displayModel.potion(.claude, .fiveHour)).level == 72)
+        #expect(try #require(store.displayModel.potion(.claude, .fiveHour)).level.percent == 72)
         #expect(store.displayModel.potions.count == 4)
     }
 
@@ -84,6 +84,6 @@ struct DemoModeTests {
         clock.advance(by: 61)
         store.tick()
 
-        #expect(try #require(store.displayModel.potion(.claude, .fiveHour)).level == 100)
+        #expect(try #require(store.displayModel.potion(.claude, .fiveHour)).level == .full)
     }
 }

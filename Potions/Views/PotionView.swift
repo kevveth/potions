@@ -3,8 +3,7 @@ import SwiftUI
 /// Draws one Potion: a bottle with liquid up to its Level. All Potion drawing stays
 /// behind this view, so it can be animated or replaced without touching the rest.
 struct PotionView: View {
-    /// 0 (empty) to 100 (full).
-    var level: Double
+    var level: Level
     var liquid: Color
     var glass: Color = .secondary
     var lineWidth: CGFloat = 2
@@ -29,7 +28,7 @@ struct PotionView: View {
                     BottleShape().fill(glass.opacity(0.15))
                     Rectangle()
                         .fill(liquid)
-                        .frame(height: bottleHeight * fullHeight * level / 100)
+                        .frame(height: bottleHeight * fullHeight * level.percent / 100)
                 }
                 .frame(height: bottleHeight)
                 .clipShape(BottleShape())
@@ -66,8 +65,9 @@ private struct BottleShape: Shape {
 
 #Preview {
     HStack {
-        ForEach([100.0, 60, 15, 0], id: \.self) { level in
-            PotionView(level: level, liquid: Tool.claude.liquidColor(isLow: level < 20))
+        ForEach([100.0, 60, 15, 0], id: \.self) { percent in
+            let level = Level(percent: percent)
+            PotionView(level: level, liquid: Tool.claude.liquidColor(isLow: level.isLow))
                 .frame(width: 60, height: 80)
         }
     }
