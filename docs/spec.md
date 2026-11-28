@@ -2,7 +2,7 @@
 
 A macOS menu-bar app that shows how much of Claude's and Codex's usage limits remain, drawn as animated potion bottles. Terms in **bold** are defined in [GLOSSARY.md](../GLOSSARY.md).
 
-Status: design agreed 2026-11-27; data sources revised 2026-11-28. Slices 1 and 2 (Demo mode, #2; animated Potions, #5) are built; nothing reads real usage yet.
+Status: design agreed 2026-11-27; data sources revised 2026-11-28. Demo mode (#2), animated Potions (#5) and live Codex Readings (#6) are built; Claude still shows no real usage.
 
 ## Decisions
 
