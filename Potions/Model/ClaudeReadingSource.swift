@@ -17,10 +17,9 @@ struct ClaudeReadingSource: LiveReadingSource {
     }
 
     func check() async -> CheckResult {
-        guard let claude = await locator.locate("claude") else { return .toolUnavailable }
-        try? FileManager.default.createDirectory(at: workingDirectory, withIntermediateDirectories: true)
-        let launch = CLILaunch(
-            executable: claude.executable,
+        let requestID = "potions-\(UUID().uuidString)"
+        return await run(
+            locator: locator, runner: runner,
             arguments: [
                 "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
                 // Keeps checks out of the user's Claude history.
@@ -29,24 +28,15 @@ struct ClaudeReadingSource: LiveReadingSource {
                 // check. `--bare` would also drop the subscription login.
                 "--setting-sources", "project,local",
             ],
-            environment: claude.environment,
             workingDirectory: workingDirectory
-        )
-        let requestID = "potions-\(UUID().uuidString)"
-        do {
+        ) { session in
             // Returning ends the exchange, and the runner then closes stdin.
-            return try await runner.run(launch, timeout: .seconds(15)) { session in
-                try await session.send(
-                    #"{"type":"control_request","request_id":"\#(requestID)","request":{"subtype":"get_usage","skip_behaviors":true}}"#
-                )
-                while let line = try await session.nextLine() {
-                    if let result = Self.result(of: line, requestID: requestID) { return result }
-                }
-                return .failed
+            try await session.send(
+                #"{"type":"control_request","request_id":"\#(requestID)","request":{"subtype":"get_usage","skip_behaviors":true}}"#
+            )
+            while let line = try await session.nextLine() {
+                if let result = Self.result(of: line, requestID: requestID) { return result }
             }
-        } catch ProcessRunnerError.couldNotStart {
-            return .toolUnavailable
-        } catch {
             return .failed
         }
     }

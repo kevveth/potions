@@ -10,22 +10,13 @@ struct CodexReadingSource: LiveReadingSource {
     var pause: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
 
     func check() async -> CheckResult {
-        guard let codex = await locator.locate("codex") else { return .toolUnavailable }
-        let launch = CLILaunch(
-            executable: codex.executable,
+        await run(
+            locator: locator, runner: runner,
             arguments: ["-s", "read-only", "-a", "never", "app-server"],
-            environment: codex.environment,
             // Any folder that isn't a project, so no project settings apply.
             workingDirectory: FileManager.default.temporaryDirectory
-        )
-        do {
-            return try await runner.run(launch, timeout: .seconds(15)) { session in
-                try await exchange(with: session)
-            }
-        } catch ProcessRunnerError.couldNotStart {
-            return .toolUnavailable
-        } catch {
-            return .failed
+        ) { session in
+            try await exchange(with: session)
         }
     }
 
