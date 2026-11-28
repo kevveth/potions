@@ -1,8 +1,11 @@
 import SwiftUI
 
-/// What opens from the menu bar: every Potion, Demo mode and Quit.
+/// What opens from the menu bar: every Potion, the appearance switch, Demo mode and
+/// Quit.
 struct PopoverView: View {
     @Bindable var store: ReadingStore
+    /// A preference, so it is remembered between launches.
+    @AppStorage("popoverAppearance") private var appearance = PopoverAppearance.system
 
     var body: some View {
         VStack(spacing: 16) {
@@ -23,6 +26,13 @@ struct PopoverView: View {
 
             Divider()
 
+            Picker("Appearance", selection: $appearance) {
+                ForEach(PopoverAppearance.allCases, id: \.self) { choice in
+                    Text(choice.title).tag(choice)
+                }
+            }
+            .pickerStyle(.segmented)
+
             HStack {
                 Toggle("Demo mode", isOn: $store.isDemoMode)
                     .toggleStyle(.switch)
@@ -34,6 +44,11 @@ struct PopoverView: View {
         }
         .padding(16)
         .frame(width: 360)
+        // The popover is the app's only window, so setting the app's appearance
+        // changes just the popover.
+        .onChange(of: appearance, initial: true) {
+            NSApplication.shared.appearance = appearance.nsAppearance
+        }
     }
 }
 
