@@ -16,13 +16,16 @@ struct PotionView: View {
     var backing: Color
     /// Dims the liquid, because the Reading may no longer be right.
     var isStale: Bool
-    /// The wave and bubbles move only while this is true; otherwise one still frame
-    /// is drawn. Level changes animate either way.
+    /// The wave, bubbles and Level changes move only while this is true; otherwise
+    /// one still frame is drawn.
     var isAnimated: Bool
 
     /// The Level as drawn, which follows `level` with an animation.
     @State private var shownPercent: Double
     @State private var isPouring = false
+    /// Counts Level changes, so a finished pour can tell whether a newer change
+    /// has started since.
+    @State private var levelChanges = 0
 
     init(
         level: Level,
@@ -77,12 +80,21 @@ struct PotionView: View {
             }
         }
         .onChange(of: level) { old, new in
+            levelChanges += 1
+            // Nothing animates while the Potion is off screen: it jumps instead.
+            guard isAnimated else {
+                isPouring = false
+                shownPercent = new.percent
+                return
+            }
             let isRefill = new.percent > old.percent
-            if isRefill { isPouring = true }
+            let change = levelChanges
+            isPouring = isRefill
             withAnimation(isRefill ? .pour : .levelSpring) {
                 shownPercent = new.percent
             } completion: {
-                if isRefill { isPouring = false }
+                // A later change owns the stream now, so leave it alone.
+                if change == levelChanges { isPouring = false }
             }
         }
     }

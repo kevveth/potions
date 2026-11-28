@@ -140,8 +140,8 @@ PotionsApp (MenuBarExtra)
 ## Build slices
 
 1. **Skeleton and menu-bar spike:** Xcode project, menu-bar app with the sandbox off, Demo mode feeding static Potions, and the two tiny Potions rendered to a coloured menu-bar image (checked on light and dark menu bars).
-2. **PotionView:** wave, bubbles, spring to a new Level, Low colours, Refill pour, Stale dimming. The animation runs only while the popover is open.
-3. **Process plumbing:** `ProcessRunner` with the cleanup rules, `CLILocator` with precedence and validation, the refresh timer, one check per Tool, the Demo mode pause, and the per-minute and on-wake display updates.
+2. **PotionView:** wave, bubbles, spring to a new Level, Low colours, Refill pour, Stale dimming, and the per-minute and on-wake display updates. The animation runs only while the popover is open.
+3. **Process plumbing:** `ProcessRunner` with the cleanup rules, `CLILocator` with precedence and validation, the refresh timer, one check per Tool, and the Demo mode pause.
 4. **Codex source:** app-server handshake plus parser, with fixture tests.
 5. **Claude source:** `get_usage` request plus parser, with fixture tests.
 6. **Popover polish:** details text, Tool hiding, empty state and SetupView, CLI path override, launch-at-login toggle.
