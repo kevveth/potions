@@ -78,7 +78,7 @@ struct ReadingStoreTests {
         store.updateDisplay()
 
         let potion = try #require(store.displayModel.potion(.claude, .fiveHour))
-        #expect(potion.nextRefill == UpcomingRefill(at: received + 3600, timeLeft: 3000))
+        #expect(potion.nextRefill?.at == received + 3600)
     }
 
     @Test(arguments: [3600.0, 3601, 90_000])
@@ -113,19 +113,32 @@ struct ReadingStoreTests {
     }
 
     @Test(arguments: [
-        (30.0, "refills in 1m"),
-        (59 * 60, "refills in 59m"),
-        (3600, "refills in 1h 0m"),
-        (2 * 3600 + 14 * 60, "refills in 2h 14m"),
-        (86_400 - 1, "refills in 1d 0h"),
-        (3 * 86_400 + 4 * 3600 + 59 * 60, "refills in 3d 4h"),
-    ] as [(TimeInterval, String)])
-    func refillCountdownReadsInTheTwoLargestUnits(seconds: TimeInterval, text: String) throws {
-        let store = makeStore()
+        (2 * 3600 + 40 * 60, "en_US", "refills 3:40 PM"),
+        (2 * 3600 + 0.29, "en_US", "refills 3:00 PM"),
+        (2 * 3600 + 40, "en_US", "refills 3:01 PM"),
+        (11 * 3600 - 10, "en_US", "refills Tue 12:00 AM"),
+        (14 * 3600, "en_US", "refills Tue 3:00 AM"),
+        (6 * 86_400 + 2 * 3600, "en_US", "refills Sun 3:00 PM"),
+        (2 * 3600 + 40 * 60, "en_GB", "refills 15:40"),
+    ] as [(TimeInterval, String, String)])
+    func refillReadsAsARoundedLocalClockTime(
+        seconds: TimeInterval, localeID: String, text: String
+    ) throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(secondsFromGMT: -8 * 3600))
+        // Monday at 1:00 PM in the injected time zone.
+        clock.now = try #require(calendar.date(from: DateComponents(
+            year: 2026, month: 11, day: 30, hour: 13
+        )))
+        let store = ReadingStore(
+            isDemoMode: false, clock: { clock.now }, calendar: calendar,
+            locale: Locale(identifier: localeID)
+        )
 
-        store.receive(reading(.codex, fiveHourRefillsIn: seconds))
+        store.receive(reading(.codex, sevenDayRefillsIn: seconds))
 
-        #expect(try #require(store.displayModel.potion(.codex, .fiveHour)).refillText == text)
+        let potion = try #require(store.displayModel.potion(.codex, .sevenDay))
+        #expect(potion.refillText == text)
     }
 
     @Test(arguments: [(40.0, "60%"), (80.5, "19%"), (0, "100%")])
@@ -172,9 +185,31 @@ struct ReadingStoreTests {
         store.receive(reading(.claude, fiveHourUsed: 25, sevenDayUsed: 2))
 
         #expect(store.displayModel.menuBarPotions == [
-            MenuBarPotion(tool: .claude, level: Level(percent: 75), isStale: false),
-            MenuBarPotion(tool: .codex, level: Level(percent: 15), isStale: false),
+            MenuBarPotion(tool: .claude, window: .fiveHour, level: Level(percent: 75), isStale: false),
+            MenuBarPotion(tool: .codex, window: .fiveHour, level: Level(percent: 15), isStale: false),
         ])
+    }
+
+    @Test(arguments: [
+        (100.0, Window.sevenDay, "0%"), (99.5, .sevenDay, "0%"), (99, .fiveHour, "60%"),
+    ])
+    func menuBarShowsTheSevenDayPotionWhileItsLevelReadsZero(
+        sevenDayUsed: Double, menuBarWindow: Window, menuBarText: String
+    ) throws {
+        let store = makeStore()
+        store.receive(reading(.claude, fiveHourUsed: 40, sevenDayUsed: sevenDayUsed))
+
+        let menuBarPotion = try #require(store.displayModel.menuBarPotions.first)
+        #expect(menuBarPotion.window == menuBarWindow)
+        #expect(menuBarPotion.level.text == menuBarText)
+        #expect(!menuBarPotion.isStale)
+        let popoverPotion = try #require(store.displayModel.potion(.claude, .fiveHour))
+        #expect(popoverPotion.level.percent == 60)
+
+        clock.advance(by: 31 * 60)
+        store.updateDisplay()
+
+        #expect(store.displayModel.menuBarPotions.first?.isStale == true)
     }
 }
 

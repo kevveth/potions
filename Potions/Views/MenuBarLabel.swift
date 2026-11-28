@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The menu-bar item: the two tiny 5h Potions.
+/// The menu-bar item: one tiny Potion for each Tool with a 5h Reading.
 struct MenuBarLabel: View {
     let store: ReadingStore
 
@@ -28,7 +28,7 @@ private struct MenuBarImage: View {
     private var accessibilityText: String {
         guard !potions.isEmpty else { return "Potions: no Readings" }
         return potions
-            .map { "\($0.tool.name) 5h \($0.level.text)\($0.isStale ? ", stale" : "")" }
+            .map { "\($0.tool.name) \($0.window.shortName) \($0.level.text)\($0.isStale ? ", stale" : "")" }
             .joined(separator: ", ")
     }
 

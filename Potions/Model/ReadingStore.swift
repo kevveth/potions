@@ -29,6 +29,8 @@ final class ReadingStore {
     /// The CLI paths the user set in settings, which the live sources' locators read.
     private let cliPaths: any CLIPathOverrides
     private let clock: () -> Date
+    private let calendar: Calendar
+    private let locale: Locale
     /// The check running for each Tool. A new request for that Tool waits for it
     /// instead of starting another.
     @ObservationIgnored private var runningChecks: [Tool: Task<Void, Never>] = [:]
@@ -40,11 +42,15 @@ final class ReadingStore {
     init(
         isDemoMode: Bool,
         clock: @escaping () -> Date = { Date() },
+        calendar: Calendar = .autoupdatingCurrent,
+        locale: Locale = .autoupdatingCurrent,
         liveSources: [any LiveReadingSource] = [],
         cliPaths: any CLIPathOverrides = SavedCLIPaths()
     ) {
         self.isDemoMode = isDemoMode
         self.clock = clock
+        self.calendar = calendar
+        self.locale = locale
         self.liveSources = liveSources
         self.cliPaths = cliPaths
         demoSource = DemoReadingSource(startedAt: clock())
@@ -78,7 +84,8 @@ final class ReadingStore {
 
     /// The CLI path the user set in settings for the Tool, if any.
     func cliPath(for tool: Tool) -> String? {
-        cliPaths.path(for: tool.cliName)
+        access(keyPath: \.cliPaths)
+        return cliPaths.path(for: tool.cliName)
     }
 
     /// Saves a CLI path for the Tool, or clears it with nil, then checks the Tool
@@ -86,7 +93,9 @@ final class ReadingStore {
     /// saving nothing, if the path isn't an executable file.
     func setCLIPath(_ path: String?, for tool: Tool) -> Bool {
         if let path, !CLILocator.isExecutableFile(URL(filePath: path)) { return false }
-        cliPaths.setPath(path, for: tool.cliName)
+        withMutation(keyPath: \.cliPaths) {
+            cliPaths.setPath(path, for: tool.cliName)
+        }
         discardRunningCheck(for: tool)
         if !isDemoMode, let source = liveSources.first(where: { $0.tool == tool }) {
             Task { await check(source) }
@@ -152,7 +161,7 @@ final class ReadingStore {
 
     /// Recomputes the display model for the current time.
     func updateDisplay() {
-        displayModel = DisplayModel(readings: readings, now: clock())
+        displayModel = DisplayModel(readings: readings, now: clock(), calendar: calendar, locale: locale)
     }
 
     /// Ticks every 2 seconds until the app quits. Call once, at launch.

@@ -37,11 +37,11 @@ struct LiveClaudeTests {
 
         let fiveHour = try #require(store.displayModel.potion(.claude, .fiveHour))
         #expect(fiveHour.level.percent == 40)
-        #expect(fiveHour.nextRefill?.timeLeft == 3600)
+        #expect(fiveHour.nextRefill?.at == clock.now + 3600)
         let sevenDay = try #require(store.displayModel.potion(.claude, .sevenDay))
         #expect(sevenDay.level.percent == 15)
         #expect(sevenDay.level.isLow)
-        #expect(sevenDay.nextRefill?.timeLeft == 200_000)
+        #expect(sevenDay.nextRefill?.at == clock.now + 200_000)
         #expect(store.displayModel.hiddenTools == [.codex])
     }
 
@@ -90,9 +90,9 @@ struct LiveClaudeTests {
         await store.refresh()
 
         let fiveHour = try #require(store.displayModel.potion(.claude, .fiveHour)?.nextRefill)
-        #expect(abs(fiveHour.timeLeft - 3600.2946) < 0.001)
+        #expect(abs(fiveHour.at.timeIntervalSince(clock.now) - 3600.2946) < 0.001)
         let sevenDay = try #require(store.displayModel.potion(.claude, .sevenDay)?.nextRefill)
-        #expect(abs(sevenDay.timeLeft - 200_000.5) < 0.001)
+        #expect(abs(sevenDay.at.timeIntervalSince(clock.now) - 200_000.5) < 0.001)
     }
 
     /// The 7d Window null, without its numbers, or left out.
