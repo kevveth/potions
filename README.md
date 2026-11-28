@@ -2,11 +2,31 @@
 
 A macOS menu-bar app that shows how much of your Claude and Codex usage limits is left, as animated potion bottles. See [docs/spec.md](docs/spec.md) for the design and [GLOSSARY.md](GLOSSARY.md) for the terms.
 
-Status: early. The app starts with Demo mode off and shows your real Claude and Codex usage. Turn on Demo mode in the popover to see made-up Readings instead.
+Status: early. The app starts with Demo mode off and shows your real Claude and Codex usage. Turn on Demo mode in the gear menu to see made-up Readings instead.
 
-## Build and run
+Free and open source under the [MIT License](LICENSE). Potions is an independent project, not affiliated with or endorsed by Anthropic or OpenAI.
 
-You need Xcode 26 or later: older Swift compilers fail to build the app. From the repo folder:
+## Install
+
+There's no download yet, so build it yourself. You need Xcode 26 or later: older Swift compilers fail to build the app.
+
+```bash
+git clone https://github.com/kevveth/potions.git && cd potions
+```
+
+```bash
+xcodebuild -project Potions.xcodeproj -scheme Potions -configuration Release -destination 'platform=macOS' -derivedDataPath build build
+```
+
+```bash
+cp -R build/Build/Products/Release/Potions.app /Applications/ && open /Applications/Potions.app
+```
+
+The app has no Dock icon: look for two small Potions in the menu bar, and quit from the gear menu in the popover. Keep it in one place before you turn on Launch at login, since that remembers where the app is.
+
+## Develop
+
+Build and open a debug copy from the repo folder:
 
 ```bash
 xcodebuild -project Potions.xcodeproj -scheme Potions -destination 'platform=macOS' -derivedDataPath build build
@@ -16,7 +36,7 @@ xcodebuild -project Potions.xcodeproj -scheme Potions -destination 'platform=mac
 open build/Build/Products/Debug/Potions.app
 ```
 
-The app has no Dock icon: look for two small Potions in the menu bar, and quit from there. To run every check (the lint rules, then the tests), as CI does on each pull request:
+To run every check (the lint rules, then the tests), as CI does on each pull request:
 
 ```bash
 scripts/check.sh
