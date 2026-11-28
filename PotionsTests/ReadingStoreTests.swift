@@ -1,0 +1,171 @@
+import Foundation
+import Testing
+@testable import Potions
+
+/// A clock the test moves by hand.
+@MainActor
+final class TestClock {
+    var now = Date(timeIntervalSince1970: 1_000_000)
+
+    func advance(by seconds: TimeInterval) {
+        now += seconds
+    }
+}
+
+@MainActor
+struct ReadingStoreTests {
+    let clock = TestClock()
+
+    func makeStore() -> ReadingStore {
+        ReadingStore(isDemoMode: false, clock: { clock.now })
+    }
+
+    /// A synthetic Reading whose Windows reset in the future.
+    func reading(
+        _ tool: Tool,
+        fiveHourUsed: Double = 40,
+        sevenDayUsed: Double = 10,
+        fiveHourRefillsIn: TimeInterval = 3600,
+        sevenDayRefillsIn: TimeInterval = 86_400
+    ) -> Reading {
+        Reading(tool: tool, windows: [
+            .fiveHour: WindowReading(percentUsed: fiveHourUsed, resetsAt: clock.now + fiveHourRefillsIn),
+            .sevenDay: WindowReading(percentUsed: sevenDayUsed, resetsAt: clock.now + sevenDayRefillsIn),
+        ])
+    }
+
+    @Test func levelIsWhatIsLeftOfEachWindow() throws {
+        let store = makeStore()
+
+        store.receive(reading(.claude, fiveHourUsed: 40, sevenDayUsed: 10))
+
+        #expect(try #require(store.displayModel.potion(.claude, .fiveHour)).level == 60)
+        #expect(try #require(store.displayModel.potion(.claude, .sevenDay)).level == 90)
+    }
+
+    @Test(arguments: [(-5.0, 100.0), (0, 100), (100, 0), (130, 0)])
+    func levelStaysBetweenEmptyAndFull(percentUsed: Double, level: Double) throws {
+        let store = makeStore()
+
+        store.receive(reading(.codex, fiveHourUsed: percentUsed))
+
+        #expect(try #require(store.displayModel.potion(.codex, .fiveHour)).level == level)
+    }
+
+    @Test(arguments: [(79.0, false), (80, false), (80.5, true), (81, true), (100, true)])
+    func potionIsLowOnlyBelowALevelOf20(percentUsed: Double, isLow: Bool) throws {
+        let store = makeStore()
+
+        store.receive(reading(.claude, fiveHourUsed: percentUsed))
+
+        #expect(try #require(store.displayModel.potion(.claude, .fiveHour)).isLow == isLow)
+    }
+
+    @Test func sevenDayPotionsFollowTheSameLowRule() throws {
+        let store = makeStore()
+
+        store.receive(reading(.codex, sevenDayUsed: 81))
+
+        #expect(try #require(store.displayModel.potion(.codex, .sevenDay)).isLow)
+    }
+
+    @Test func potionShowsWhenItsWindowRefills() throws {
+        let store = makeStore()
+        let received = clock.now
+
+        store.receive(reading(.claude, fiveHourRefillsIn: 3600))
+        clock.advance(by: 600)
+        store.updateDisplay()
+
+        let potion = try #require(store.displayModel.potion(.claude, .fiveHour))
+        #expect(potion.refillsAt == received + 3600)
+        #expect(potion.timeUntilRefill == 3000)
+    }
+
+    @Test(arguments: [3600.0, 3601, 90_000])
+    func potionRefillsOnceTheResetTimePasses(elapsed: TimeInterval) throws {
+        let store = makeStore()
+        store.receive(reading(.claude, fiveHourUsed: 95, sevenDayUsed: 50,
+                              fiveHourRefillsIn: 3600, sevenDayRefillsIn: 200_000))
+
+        clock.advance(by: elapsed)
+        store.updateDisplay()
+
+        let potion = try #require(store.displayModel.potion(.claude, .fiveHour))
+        #expect(potion.level == 100)
+        #expect(!potion.isLow)
+        #expect(potion.refillsAt == nil)
+        #expect(potion.refillText == "refilled")
+        // The other Window has not reset, so it keeps its Level.
+        #expect(try #require(store.displayModel.potion(.claude, .sevenDay)).level == 50)
+    }
+
+    @Test func aNewReadingAfterRefillReplacesTheFullLevel() throws {
+        let store = makeStore()
+        store.receive(reading(.claude, fiveHourUsed: 95, fiveHourRefillsIn: 60))
+        clock.advance(by: 120)
+        store.updateDisplay()
+
+        store.receive(reading(.claude, fiveHourUsed: 30))
+
+        let potion = try #require(store.displayModel.potion(.claude, .fiveHour))
+        #expect(potion.level == 70)
+        #expect(potion.refillsAt == clock.now + 3600)
+    }
+
+    @Test(arguments: [
+        (30.0, "refills in 1m"),
+        (59 * 60, "refills in 59m"),
+        (3600, "refills in 1h 0m"),
+        (2 * 3600 + 14 * 60, "refills in 2h 14m"),
+        (86_400 - 1, "refills in 1d 0h"),
+        (3 * 86_400 + 4 * 3600 + 59 * 60, "refills in 3d 4h"),
+    ] as [(TimeInterval, String)])
+    func refillCountdownReadsInTheTwoLargestUnits(seconds: TimeInterval, text: String) throws {
+        let store = makeStore()
+
+        store.receive(reading(.codex, fiveHourRefillsIn: seconds))
+
+        #expect(try #require(store.displayModel.potion(.codex, .fiveHour)).refillText == text)
+    }
+
+    @Test(arguments: [(40.0, "60%"), (80.5, "19%"), (0, "100%")])
+    func levelReadsAsAPercentageThatNeverRoundsUp(percentUsed: Double, text: String) throws {
+        let store = makeStore()
+
+        store.receive(reading(.codex, fiveHourUsed: percentUsed))
+
+        #expect(try #require(store.displayModel.potion(.codex, .fiveHour)).levelText == text)
+    }
+
+    // MARK: - Hidden Tools and the menu bar
+
+    @Test func bothToolsAreHiddenBeforeAnyReading() {
+        let store = makeStore()
+
+        #expect(store.displayModel.hiddenTools == [.claude, .codex])
+        #expect(store.displayModel.potions.isEmpty)
+        #expect(store.displayModel.menuBarPotions.isEmpty)
+    }
+
+    @Test func aToolAppearsOnceItHasAReading() {
+        let store = makeStore()
+
+        store.receive(reading(.codex))
+
+        #expect(store.displayModel.hiddenTools == [.claude])
+        #expect(store.displayModel.potions.map(\.tool) == [.codex, .codex])
+    }
+
+    @Test func menuBarShowsTheFiveHourPotionsClaudeFirst() {
+        let store = makeStore()
+
+        store.receive(reading(.codex, fiveHourUsed: 85, sevenDayUsed: 1))
+        store.receive(reading(.claude, fiveHourUsed: 25, sevenDayUsed: 2))
+
+        #expect(store.displayModel.menuBarPotions == [
+            MenuBarPotion(tool: .claude, level: 75, isLow: false),
+            MenuBarPotion(tool: .codex, level: 15, isLow: true),
+        ])
+    }
+}
