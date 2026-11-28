@@ -78,7 +78,7 @@ struct ReadingStoreTests {
         store.tick()
 
         let potion = try #require(store.displayModel.potion(.claude, .fiveHour))
-        #expect(potion.nextRefill?.at == received + 3600)
+        #expect(potion.nextRefill == received + 3600)
     }
 
     @Test(arguments: [3600.0, 3601, 90_000])
@@ -109,7 +109,7 @@ struct ReadingStoreTests {
 
         let potion = try #require(store.displayModel.potion(.claude, .fiveHour))
         #expect(potion.level.percent == 70)
-        #expect(potion.nextRefill?.at == clock.now + 3600)
+        #expect(potion.nextRefill == clock.now + 3600)
     }
 
     @Test(arguments: [

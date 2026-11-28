@@ -19,7 +19,6 @@ struct ClaudeReadingSource: LiveReadingSource {
     func check() async -> CheckResult {
         let requestID = "potions-\(UUID().uuidString)"
         return await run(
-            locator: locator, runner: runner,
             arguments: [
                 "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
                 // Keeps checks out of the user's Claude history.

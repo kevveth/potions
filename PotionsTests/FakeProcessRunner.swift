@@ -138,6 +138,10 @@ struct FakeCLILocator: CLILocating {
         guard finds else { return nil }
         return LocatedCLI(executable: URL(filePath: "/fake/bin/\(name)"), path: "/fake/bin")
     }
+
+    // Tests using this fake don't use paths set in settings.
+    func cliPath(for name: String) -> String? { nil }
+    func setCLIPath(_ path: String?, for name: String) -> Bool { false }
 }
 
 /// Synthetic `codex app-server` reply bodies. Made up, never copied from real ones.

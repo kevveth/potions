@@ -27,8 +27,6 @@ final class ReadingStore {
     private var readings: [Tool: Reading] = [:]
     private var demoSource: DemoReadingSource
     private let liveSources: [any LiveReadingSource]
-    /// The CLI paths the user set in settings, which the live sources' locators read.
-    private let cliPaths: any CLIPathOverrides
     private let clock: () -> Date
     private let calendar: Calendar
     private let locale: Locale
@@ -53,7 +51,6 @@ final class ReadingStore {
         calendar: Calendar = .autoupdatingCurrent,
         locale: Locale = .autoupdatingCurrent,
         liveSources: [any LiveReadingSource] = [],
-        cliPaths: any CLIPathOverrides = SavedCLIPaths(),
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         self.isDemoMode = isDemoMode
@@ -61,7 +58,6 @@ final class ReadingStore {
         self.calendar = calendar
         self.locale = locale
         self.liveSources = liveSources
-        self.cliPaths = cliPaths
         self.sleep = sleep
         demoSource = DemoReadingSource(startedAt: clock())
         tick()
@@ -94,20 +90,23 @@ final class ReadingStore {
 
     /// The CLI path the user set in settings for the Tool, if any.
     func cliPath(for tool: Tool) -> String? {
-        access(keyPath: \.cliPaths)
-        return cliPaths.path(for: tool.cliName)
+        // The paths live in the sources' locators, so this key path stands for them.
+        access(keyPath: \.liveSources)
+        return liveSources.first { $0.tool == tool }?.locator.cliPath(for: tool.cliName)
     }
 
     /// Saves a CLI path for the Tool, or clears it with nil, then checks the Tool
     /// again, discarding any check still running under the old path. Returns false,
-    /// saving nothing, if the path isn't an executable file.
+    /// saving nothing, if the path isn't an executable file or the Tool has no live
+    /// source to check it.
     func setCLIPath(_ path: String?, for tool: Tool) -> Bool {
-        if let path, !CLILocator.isExecutableFile(URL(filePath: path)) { return false }
-        withMutation(keyPath: \.cliPaths) {
-            cliPaths.setPath(path, for: tool.cliName)
+        guard let source = liveSources.first(where: { $0.tool == tool }) else { return false }
+        let saved = withMutation(keyPath: \.liveSources) {
+            source.locator.setCLIPath(path, for: tool.cliName)
         }
+        guard saved else { return false }
         discardRunningCheck(for: tool)
-        if !isDemoMode, let source = liveSources.first(where: { $0.tool == tool }) {
+        if !isDemoMode {
             Task { await check(source) }
         }
         return true

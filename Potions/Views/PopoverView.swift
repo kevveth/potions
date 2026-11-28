@@ -173,12 +173,8 @@ private struct ToolPotionsView: View {
                 isAnimated: isAnimated
             )
             .accessibilityElement()
-            .accessibilityLabel("\(tool.name) \(window.shortName)")
-            .accessibilityValue(
-                [potion.level.text, potion.refillText, potion.staleText]
-                    .compactMap { $0 }
-                    .joined(separator: ", ")
-            )
+            .accessibilityLabel(potion.spokenLabel)
+            .accessibilityValue(potion.spokenValue)
         }
     }
 
@@ -186,7 +182,7 @@ private struct ToolPotionsView: View {
     private func details(_ window: Window) -> some View {
         if let potion = model.potion(tool, window) {
             VStack(spacing: 0) {
-                Text("\(window.shortName)  \(potion.level.text)")
+                Text(potion.headline)
                     .font(window == .fiveHour ? .title3.bold() : .body.weight(.medium))
                 Text(potion.refillText)
                     .font(.caption)

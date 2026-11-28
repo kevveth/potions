@@ -23,11 +23,6 @@ struct Level: Equatable, Sendable {
     var readsZero: Bool { percent < 1 }
 }
 
-/// A Refill that is still ahead.
-struct UpcomingRefill: Equatable, Sendable {
-    var at: Date
-}
-
 /// What the UI shows for one Potion.
 struct PotionDisplay: Equatable, Sendable {
     var tool: Tool
@@ -36,7 +31,7 @@ struct PotionDisplay: Equatable, Sendable {
     /// Nil once the Window's reset time has passed, or while no Window is running:
     /// the Potion is full, and the next reset time is unknown until the Tool is
     /// used and a new Reading arrives.
-    var nextRefill: UpcomingRefill?
+    var nextRefill: Date?
     var refillText: String
     /// Seconds from when the Reading was taken to the display's time.
     var readingAge: TimeInterval
@@ -51,6 +46,18 @@ struct PotionDisplay: Equatable, Sendable {
     var staleText: String? {
         guard isStale else { return nil }
         return "as of \(durationText(minutes: Int(readingAge / 60))) ago"
+    }
+
+    /// The popover's first line for the Potion, such as "5h  42%".
+    var headline: String { "\(window.shortName)  \(level.text)" }
+
+    /// What VoiceOver calls the Potion, such as "Claude 5h".
+    var spokenLabel: String { "\(tool.name) \(window.shortName)" }
+
+    /// What VoiceOver reads for the Potion, such as "42%, refills 3:40 PM".
+    /// The popover shows the same text.
+    var spokenValue: String {
+        [level.text, refillText, staleText].compactMap { $0 }.joined(separator: ", ")
     }
 
     /// The two largest units, such as "2h 14m" or "3d 4h".
@@ -72,7 +79,7 @@ extension PotionDisplay {
         readingAge = now.timeIntervalSince(takenAt)
         if let resetsAt = windowReading.resetsAt, now < resetsAt {
             level = Level(percent: 100 - windowReading.percentUsed)
-            nextRefill = UpcomingRefill(at: resetsAt)
+            nextRefill = resetsAt
             refillText = Self.upcomingRefillText(
                 at: resetsAt, now: now, calendar: calendar, locale: locale
             )
@@ -105,6 +112,11 @@ struct MenuBarPotion: Equatable, Sendable {
     var window: Window
     var level: Level
     var isStale: Bool
+
+    /// Such as "Claude 5h 42%", with ", stale" added when Stale.
+    var spokenText: String {
+        "\(tool.name) \(window.shortName) \(level.text)\(isStale ? ", stale" : "")"
+    }
 }
 
 /// Everything the UI shows, worked out from the latest Readings and the current time.
@@ -133,6 +145,12 @@ struct DisplayModel: Equatable, Sendable {
                     tool: fiveHour.tool, window: .fiveHour, level: fiveHour.level, isStale: fiveHour.isStale
                 )
             }
+    }
+
+    /// What VoiceOver reads for the whole menu-bar item.
+    var menuBarSpokenText: String {
+        guard !menuBarPotions.isEmpty else { return "Potions: no Readings" }
+        return menuBarPotions.map(\.spokenText).joined(separator: ", ")
     }
 
     func potion(_ tool: Tool, _ window: Window) -> PotionDisplay? {

@@ -14,6 +14,9 @@ enum CheckResult: Equatable, Sendable {
 /// Gets a real Reading for one Tool by running its CLI.
 protocol LiveReadingSource: Sendable {
     var tool: Tool { get }
+    /// Finds the Tool's CLI, and owns the path the user set for it.
+    var locator: any CLILocating { get }
+    var runner: any ProcessRunner { get }
     func check() async -> CheckResult
 }
 
@@ -22,8 +25,6 @@ extension LiveReadingSource {
     /// `exchange`. A CLI that isn't found or can't start means the Tool is
     /// unavailable, and any other error is a failed check.
     func run(
-        locator: any CLILocating,
-        runner: any ProcessRunner,
         arguments: [String],
         workingDirectory: URL,
         exchange: @escaping @Sendable (any CLISession) async throws -> CheckResult

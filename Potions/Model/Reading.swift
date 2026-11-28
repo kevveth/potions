@@ -4,6 +4,14 @@ import Foundation
 enum Tool: CaseIterable, Sendable {
     case claude, codex
 
+    /// As the popover and VoiceOver show it.
+    var name: String {
+        switch self {
+        case .claude: "Claude"
+        case .codex: "Codex"
+        }
+    }
+
     /// The name of the Tool's CLI.
     var cliName: String {
         switch self {
@@ -17,6 +25,14 @@ enum Tool: CaseIterable, Sendable {
 /// (SwiftUI also has a `Window` type; inside this app the name means this one.)
 enum Window: CaseIterable, Sendable {
     case fiveHour, sevenDay
+
+    /// As the popover shows it, such as "5h".
+    var shortName: String {
+        switch self {
+        case .fiveHour: "5h"
+        case .sevenDay: "7d"
+        }
+    }
 
     /// How long the Window lasts before it resets.
     var length: TimeInterval {
