@@ -164,8 +164,8 @@ final class ReadingStore {
     }
 
     /// Starts checking every 5 minutes, ticking every 2 seconds in Demo mode or every
-    /// minute otherwise, and ticking when the Mac wakes (no check). Call once, at launch. Tests
-    /// pass their own notification center.
+    /// minute otherwise, and ticking (with no check) when the Mac wakes. Call once, at
+    /// launch. Tests pass their own notification center.
     func start(wakeNotifications: NotificationCenter = NSWorkspace.shared.notificationCenter) {
         hasStarted = true
         // The observation lasts as long as the notification center: for the app's
