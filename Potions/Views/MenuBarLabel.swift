@@ -17,6 +17,7 @@ private struct MenuBarImage: View {
     let potions: [MenuBarPotion]
     /// In points. As large as fits the shortest macOS menu bar with room to spare.
     private let potionSize = CGSize(width: 16, height: 20)
+    private let lineWidth: CGFloat = 1.5
 
     var body: some View {
         Image(nsImage: render())
@@ -30,33 +31,58 @@ private struct MenuBarImage: View {
             .joined(separator: ", ")
     }
 
+    /// The menu bar can be light or dark whatever the system appearance is (it
+    /// follows the wallpaper), and a non-template image isn't recoloured for it. So
+    /// both versions are drawn up front, and the image picks one each time macOS
+    /// draws it.
     private func render() -> NSImage {
-        // One mid grey for the glass: the image can't adapt to the menu bar, which
-        // may be light or dark whatever the system appearance is.
-        let glass = Color(white: 0.55)
+        let scale = NSScreen.screens.map(\.backingScaleFactor).max() ?? 2
+        guard let onLightBar = draw(onLightBar: true, scale: scale),
+              let onDarkBar = draw(onLightBar: false, scale: scale)
+        else { return NSImage() }
+
+        let size = NSSize(
+            width: CGFloat(onDarkBar.width) / scale,
+            height: CGFloat(onDarkBar.height) / scale
+        )
+        let image = NSImage(size: size, flipped: false) { rect in
+            let appearance = NSAppearance.currentDrawing()
+            let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            NSGraphicsContext.current?.cgContext.draw(
+                isDark ? onDarkBar : onLightBar, in: rect
+            )
+            return true
+        }
+        image.isTemplate = false
+        return image
+    }
+
+    private func draw(onLightBar: Bool, scale: CGFloat) -> CGImage? {
+        // Nearly as strong as the menu bar's own icons.
+        let glass = Color(white: onLightBar ? 0.2 : 0.9)
         let content = HStack(spacing: 4) {
             if potions.isEmpty {
-                PotionView(level: 0, liquid: .clear, glass: glass, lineWidth: 1)
+                PotionView(level: 0, liquid: .clear, glass: glass, lineWidth: lineWidth)
                     .frame(width: potionSize.width, height: potionSize.height)
             }
             ForEach(potions, id: \.tool) { potion in
                 PotionView(
                     level: potion.level,
-                    liquid: potion.tool.liquidColor(isLow: potion.isLow),
+                    liquid: potion.tool.liquidColor(
+                        isLow: potion.isLow, onLightBar: onLightBar
+                    ),
                     glass: glass,
-                    lineWidth: 1
+                    lineWidth: lineWidth
                 )
                 .frame(width: potionSize.width, height: potionSize.height)
             }
         }
         // Room for the outline, which is drawn half outside the bottle.
         .padding(.horizontal, 1)
-        .padding(.vertical, 0.5)
+        .padding(.vertical, 0.75)
 
         let renderer = ImageRenderer(content: content)
-        renderer.scale = NSScreen.screens.map(\.backingScaleFactor).max() ?? 2
-        let image = renderer.nsImage ?? NSImage()
-        image.isTemplate = false
-        return image
+        renderer.scale = scale
+        return renderer.cgImage
     }
 }
