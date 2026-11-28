@@ -1,6 +1,6 @@
 # Potions agent instructions
 
-Potions is a macOS 14+ SwiftUI menu-bar app showing how much of the user's Claude and Codex usage limits remain, as animated potion bottles. Design: [docs/spec.md](docs/spec.md). Terms: [GLOSSARY.md](GLOSSARY.md).
+Potions is a macOS 14+ SwiftUI menu-bar app showing how much of the user's Claude and Codex usage limits remain, as animated potion bottles. Design: [docs/spec.md](docs/spec.md). Terms: [GLOSSARY.md](GLOSSARY.md). Build, test and render the views: [README.md](README.md).
 
 ## Project rules
 

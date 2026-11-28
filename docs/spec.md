@@ -2,7 +2,7 @@
 
 A macOS menu-bar app that shows how much of Claude's and Codex's usage limits remain, drawn as animated potion bottles. Terms in **bold** are defined in [GLOSSARY.md](../GLOSSARY.md).
 
-Status: design agreed 2026-11-27; data sources revised 2026-11-28. Nothing built yet.
+Status: design agreed 2026-11-27; data sources revised 2026-11-28. Slice 1 (Demo mode only, #2) is built; nothing reads real usage yet.
 
 ## Decisions
 
@@ -17,6 +17,7 @@ Status: design agreed 2026-11-27; data sources revised 2026-11-28. Nothing built
 | Animation | When a new **Reading** arrives, the liquid springs to the new Level. At **Refill** (the Window's reset time passes) it pours back to full, even without a new Reading. Between Readings it holds still: no estimating. |
 | Refresh | Ask both Tools for a Reading every 5 minutes, and again when the popover opens (at most once a minute). At most one check per Tool runs at a time. Live checks pause in Demo mode, and a result that arrives after a switch to or from Demo mode, or after a CLI path change, is discarded. |
 | Display updates | Recompute what's shown every minute and when the Mac wakes, so Refill and Stale appear without waiting for a new Reading. |
+| Appearance | A System / Light / Dark switch in the popover, remembered between launches. It changes only the popover: macOS draws the menu bar. |
 | Popover text | Per Potion: the Level as a percentage, "refills in 2h 14m", and "as of 40m ago" only when the Reading is **Stale**. |
 | Stale | A Reading older than 30 minutes is Stale (for example, the checks keep failing or the Mac is offline), and its Potions dim. |
 | Missing data | A Tool is hidden only on clear evidence: its CLI isn't found or can't run, it reports not being signed in, or it reports no plan limits (Claude's `rate_limits_available` is false). A timeout, crash, empty or unrecognised reply keeps the previous Reading instead. If neither Tool has a Reading (and **Demo mode** is off), the menu bar shows one empty outline, and the popover shows setup steps. |
@@ -132,7 +133,9 @@ PotionsApp (MenuBarExtra)
 
 - One test seam: the `ReadingStore`'s output to the UI. Tests drive it with a fake `ProcessRunner` (scripted CLI replies built from synthetic fixture JSON, never copied from real responses), a fake CLI locator and a controllable clock. They assert each Potion's Level, Low, Stale and refill time, and which Tools are hidden. Parsers and timing logic are covered through that seam, not tested directly.
 - Tests never run the real `claude` or `codex`.
-- The SwiftUI drawing isn't unit-tested. SwiftUI previews and manual checks use Demo mode.
+- The SwiftUI drawing isn't unit-tested. SwiftUI previews and manual checks use Demo mode. `scripts/render-views.sh` draws the popover and menu-bar image to PNGs in light and dark, for checking without the menu bar.
+- The menu bar's shade follows the wallpaper, not System Settings > Appearance. To check a light menu bar, use a light wallpaper.
+- Ask the owner about one manual check at a time, one setting per question, and record in the PR what they say they saw.
 
 ## Build slices
 
