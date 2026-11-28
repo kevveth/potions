@@ -18,6 +18,9 @@ struct Level: Equatable, Sendable {
 
     /// Rounded down, so a Low Potion never reads "20%".
     var text: String { "\(Int(percent.rounded(.down)))%" }
+
+    /// The Level reads "0%" even if a fraction of a percent remains.
+    var readsZero: Bool { percent < 1 }
 }
 
 /// A Refill that is still ahead.
@@ -94,11 +97,10 @@ extension PotionDisplay {
     }
 }
 
-/// What the menu bar shows for one tiny 5h Potion. It holds only what is drawn
-/// there, so a change elsewhere, such as the Refill text, leaves it equal,
-/// while a Refill or a Potion turning Stale changes it.
+/// What the menu bar shows for one Tool, usually its 5h Potion.
 struct MenuBarPotion: Equatable, Sendable {
     var tool: Tool
+    var window: Window
     var level: Level
     var isStale: Bool
 }
@@ -117,7 +119,15 @@ struct DisplayModel: Equatable, Sendable {
     var menuBarPotions: [MenuBarPotion] {
         potions
             .filter { $0.window == .fiveHour }
-            .map { MenuBarPotion(tool: $0.tool, level: $0.level, isStale: $0.isStale) }
+            .map { fiveHour in
+                var shown = fiveHour
+                if let sevenDay = potion(fiveHour.tool, .sevenDay), sevenDay.level.readsZero {
+                    shown = sevenDay
+                }
+                return MenuBarPotion(
+                    tool: shown.tool, window: shown.window, level: shown.level, isStale: shown.isStale
+                )
+            }
     }
 
     func potion(_ tool: Tool, _ window: Window) -> PotionDisplay? {

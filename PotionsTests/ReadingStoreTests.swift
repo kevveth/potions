@@ -185,9 +185,31 @@ struct ReadingStoreTests {
         store.receive(reading(.claude, fiveHourUsed: 25, sevenDayUsed: 2))
 
         #expect(store.displayModel.menuBarPotions == [
-            MenuBarPotion(tool: .claude, level: Level(percent: 75), isStale: false),
-            MenuBarPotion(tool: .codex, level: Level(percent: 15), isStale: false),
+            MenuBarPotion(tool: .claude, window: .fiveHour, level: Level(percent: 75), isStale: false),
+            MenuBarPotion(tool: .codex, window: .fiveHour, level: Level(percent: 15), isStale: false),
         ])
+    }
+
+    @Test(arguments: [
+        (100.0, Window.sevenDay, "0%"), (99.5, .sevenDay, "0%"), (99, .fiveHour, "60%"),
+    ])
+    func menuBarShowsTheSevenDayPotionWhileItsLevelReadsZero(
+        sevenDayUsed: Double, menuBarWindow: Window, menuBarText: String
+    ) throws {
+        let store = makeStore()
+        store.receive(reading(.claude, fiveHourUsed: 40, sevenDayUsed: sevenDayUsed))
+
+        let menuBarPotion = try #require(store.displayModel.menuBarPotions.first)
+        #expect(menuBarPotion.window == menuBarWindow)
+        #expect(menuBarPotion.level.text == menuBarText)
+        #expect(!menuBarPotion.isStale)
+        let popoverPotion = try #require(store.displayModel.potion(.claude, .fiveHour))
+        #expect(popoverPotion.level.percent == 60)
+
+        clock.advance(by: 31 * 60)
+        store.updateDisplay()
+
+        #expect(store.displayModel.menuBarPotions.first?.isStale == true)
     }
 }
 

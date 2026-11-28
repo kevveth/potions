@@ -64,9 +64,11 @@ struct StaleTests {
         clock.advance(by: 31 * 60)
         store.updateDisplay()
 
-        #expect(fresh == [MenuBarPotion(tool: .claude, level: Level(percent: 60), isStale: false)])
+        #expect(fresh == [
+            MenuBarPotion(tool: .claude, window: .fiveHour, level: Level(percent: 60), isStale: false),
+        ])
         #expect(store.displayModel.menuBarPotions == [
-            MenuBarPotion(tool: .claude, level: Level(percent: 60), isStale: true),
+            MenuBarPotion(tool: .claude, window: .fiveHour, level: Level(percent: 60), isStale: true),
         ])
     }
 
@@ -78,7 +80,7 @@ struct StaleTests {
         store.updateDisplay()
 
         #expect(store.displayModel.menuBarPotions == [
-            MenuBarPotion(tool: .codex, level: .full, isStale: false),
+            MenuBarPotion(tool: .codex, window: .fiveHour, level: .full, isStale: false),
         ])
     }
 
