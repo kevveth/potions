@@ -172,8 +172,33 @@ struct ReadingStoreTests {
         store.receive(reading(.claude, fiveHourUsed: 25, sevenDayUsed: 2))
 
         #expect(store.displayModel.menuBarPotions == [
-            MenuBarPotion(tool: .claude, level: Level(percent: 75)),
-            MenuBarPotion(tool: .codex, level: Level(percent: 15)),
+            MenuBarPotion(tool: .claude, level: Level(percent: 75), isStale: false),
+            MenuBarPotion(tool: .codex, level: Level(percent: 15), isStale: false),
         ])
+    }
+}
+
+// MARK: - Empty state
+
+extension ReadingStoreTests {
+    @Test func theSetupStepsShowWhileNoToolHasAReading() {
+        let store = makeStore()
+
+        #expect(store.displayModel.showsSetup)
+    }
+
+    @Test func aToolsPotionsReplaceTheSetupStepsAsSoonAsItHasAReading() {
+        let store = makeStore()
+
+        store.receive(reading(.claude))
+
+        #expect(!store.displayModel.showsSetup)
+        #expect(!store.displayModel.potions.isEmpty)
+    }
+
+    @Test func demoModeNeverShowsTheSetupSteps() {
+        let store = ReadingStore(isDemoMode: true, clock: { clock.now })
+
+        #expect(!store.displayModel.showsSetup)
     }
 }

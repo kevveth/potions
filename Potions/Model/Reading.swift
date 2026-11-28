@@ -3,6 +3,14 @@ import Foundation
 /// An AI coding assistant whose usage is shown.
 enum Tool: CaseIterable, Sendable {
     case claude, codex
+
+    /// The name of the Tool's CLI.
+    var cliName: String {
+        switch self {
+        case .claude: "claude"
+        case .codex: "codex"
+        }
+    }
 }
 
 /// A rolling usage limit a Tool enforces.
@@ -30,6 +38,6 @@ struct WindowReading: Equatable, Sendable {
 struct Reading: Equatable, Sendable {
     var tool: Tool
     var windows: [Window: WindowReading]
-    /// When the Reading was taken. Stale is worked out from it (#5).
+    /// When the Reading was taken. Stale is worked out from it.
     var takenAt: Date
 }

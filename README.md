@@ -2,7 +2,7 @@
 
 A macOS menu-bar app that shows how much of your Claude and Codex usage limits is left, as animated potion bottles. See [docs/spec.md](docs/spec.md) for the design and [GLOSSARY.md](GLOSSARY.md) for the terms.
 
-Status: early. The app runs in Demo mode only, showing made-up Readings; it doesn't read your real usage yet.
+Status: early. The app starts with Demo mode off and shows your real Claude and Codex usage. Turn on Demo mode in the popover to see made-up Readings instead.
 
 ## Build and run
 
@@ -34,7 +34,9 @@ scripts/render-views.sh
 - The `claude` CLI (Claude Code), signed in with a Claude Pro, Max or Ultra plan, for the Claude Potions.
 - The `codex` CLI, signed in with ChatGPT, for the Codex Potions.
 
-You can have just one of the two. The other Tool's Potions are hidden.
+You can have just one of the two. The other Tool's Potions are hidden. With neither, the popover shows setup steps and the menu bar one empty Potion outline. If Potions can't find a CLI, set its path under CLI paths in the popover.
+
+The popover has a Launch at login switch, off until you turn it on. It reads the system's setting each time the popover opens, so it follows System Settings > General > Login Items.
 
 ## How it gets your usage
 

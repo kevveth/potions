@@ -28,6 +28,49 @@ import SwiftUI
     return store
 }
 
+/// Codex's Reading taken 40 minutes ago, so its Potions are Stale; Claude's is fresh.
+@MainActor func staleStore() -> ReadingStore {
+    var now = Date(timeIntervalSince1970: 1_000_000)
+    let store = ReadingStore(isDemoMode: false, clock: { now })
+    for (tool, used) in [(Tool.claude, 30.0), (.codex, 55)] {
+        store.receive(Reading(tool: tool, windows: [
+            .fiveHour: WindowReading(percentUsed: used, resetsAt: now + 3 * 3600),
+            .sevenDay: WindowReading(percentUsed: used / 2, resetsAt: now + 4 * 86_400),
+        ], takenAt: tool == .codex ? now - 40 * 60 : now))
+    }
+    now += 1
+    store.updateDisplay()
+    return store
+}
+
+/// Full, Low, Stale and empty Potions, as in the PotionView previews, at popover
+/// size and menu-bar size.
+@MainActor func potionStates() -> some View {
+    let states: [(Level, Bool)] = [
+        (.full, false), (Level(percent: 12), false), (Level(percent: 60), true), (.empty, false),
+    ]
+    return VStack(spacing: 12) {
+        HStack(spacing: 16) {
+            ForEach(states.indices, id: \.self) { index in
+                let (level, isStale) = states[index]
+                PotionView(level: level, liquid: Tool.claude.liquidColor(isLow: level.isLow),
+                           isStale: isStale)
+                    .frame(width: 76, height: 100)
+            }
+        }
+        HStack(spacing: 16) {
+            ForEach(states.indices, id: \.self) { index in
+                let (level, isStale) = states[index]
+                PotionView(level: level, liquid: Tool.codex.liquidColor(isLow: level.isLow),
+                           lineWidth: 1.5, isStale: isStale)
+                    .frame(width: 16, height: 20)
+                    .frame(width: 76)
+            }
+        }
+    }
+    .padding(12)
+}
+
 MainActor.assumeIsolated {
     _ = NSApplication.shared
     let dir = CommandLine.arguments[1]
@@ -37,18 +80,24 @@ MainActor.assumeIsolated {
     demo.tick()
     let low = lowStore()
     let empty = ReadingStore(isDemoMode: false)
+    let stale = staleStore()
 
     for dark in [false, true] {
         let name = dark ? "dark" : "light"
         snapshot(PopoverView(store: demo), dark: dark, to: "\(dir)/popover-demo-\(name).png")
         snapshot(PopoverView(store: low), dark: dark, to: "\(dir)/popover-low-\(name).png")
         snapshot(PopoverView(store: empty), dark: dark, to: "\(dir)/popover-empty-\(name).png")
-        // Demo, Low and no Readings side by side. The image picks its light- or
+        snapshot(PopoverView(store: stale), dark: dark, to: "\(dir)/popover-stale-\(name).png")
+        snapshot(potionStates(), dark: dark, to: "\(dir)/potions-\(name).png")
+        snapshot(CLIPathsView(store: empty).padding(12).frame(width: 360), dark: dark,
+                 to: "\(dir)/cli-paths-\(name).png")
+        // Demo, Low, no Readings and Stale Codex side by side. The image picks its light- or
         // dark-bar version from this appearance, as it does from the real menu bar.
         let bars = HStack(spacing: 30) {
             MenuBarLabel(store: demo)
             MenuBarLabel(store: low)
             MenuBarLabel(store: empty)
+            MenuBarLabel(store: stale)
         }
         .padding(.horizontal, 12)
         .frame(height: 24)

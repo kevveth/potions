@@ -1,24 +1,27 @@
 import SwiftUI
 
-/// What opens from the menu bar: every Potion, the appearance switch, Demo mode and
-/// Quit.
+/// What opens from the menu bar: every Potion, the appearance switch, CLI paths,
+/// Demo mode and Quit.
 struct PopoverView: View {
     @Bindable var store: ReadingStore
     /// A preference, so it is remembered between launches.
     @AppStorage("popoverAppearance") private var appearance = PopoverAppearance.system
+    /// The wave and bubbles move only while this is true, so the app doesn't
+    /// redraw anything in the background.
+    @State private var isOpen = false
+    @State private var launchAtLogin = LaunchAtLogin()
 
     var body: some View {
         VStack(spacing: 16) {
-            if store.displayModel.potions.isEmpty {
-                Text("No Readings yet. Turn on Demo mode to see the Potions.")
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+            if store.displayModel.showsSetup {
+                SetupView()
             } else {
                 HStack(alignment: .top, spacing: 24) {
                     ForEach(Tool.allCases, id: \.self) { tool in
                         if !store.displayModel.hiddenTools.contains(tool) {
-                            ToolPotionsView(tool: tool, model: store.displayModel)
+                            ToolPotionsView(
+                                tool: tool, model: store.displayModel, isAnimated: isOpen
+                            )
                         }
                     }
                 }
@@ -33,6 +36,13 @@ struct PopoverView: View {
             }
             .pickerStyle(.segmented)
 
+            // For a CLI Potions can't find on its own. Closed by default.
+            DisclosureGroup("CLI paths") {
+                CLIPathsView(store: store).padding(.top, 6)
+            }
+
+            LaunchAtLoginView(model: launchAtLogin)
+
             HStack {
                 Toggle("Demo mode", isOn: $store.isDemoMode)
                     .toggleStyle(.switch)
@@ -44,10 +54,17 @@ struct PopoverView: View {
         }
         .padding(16)
         .frame(width: 360)
+        .trackingWhetherOnScreen($isOpen)
         // The popover is the app's only window, so setting the app's appearance
         // changes just the popover.
         .onChange(of: appearance, initial: true) {
             NSApplication.shared.appearance = appearance.nsAppearance
+        }
+        // Each time the popover opens. (`onAppear` can run only the first time.)
+        .onChange(of: isOpen) {
+            guard isOpen else { return }
+            launchAtLogin.refresh()
+            Task { await store.popoverOpened() }
         }
     }
 }
@@ -57,6 +74,7 @@ struct PopoverView: View {
 private struct ToolPotionsView: View {
     let tool: Tool
     let model: DisplayModel
+    let isAnimated: Bool
 
     var body: some View {
         VStack(spacing: 10) {
@@ -87,11 +105,17 @@ private struct ToolPotionsView: View {
                 level: potion.level,
                 liquid: tool.liquidColor(isLow: potion.level.isLow),
                 // Only the front Potion needs to hide what is behind it.
-                backing: window == .fiveHour ? Color(nsColor: .windowBackgroundColor) : .clear
+                backing: window == .fiveHour ? Color(nsColor: .windowBackgroundColor) : .clear,
+                isStale: potion.isStale,
+                isAnimated: isAnimated
             )
-                .accessibilityElement()
-                .accessibilityLabel("\(tool.name) \(window.shortName)")
-                .accessibilityValue("\(potion.level.text), \(potion.refillText)")
+            .accessibilityElement()
+            .accessibilityLabel("\(tool.name) \(window.shortName)")
+            .accessibilityValue(
+                [potion.level.text, potion.refillText, potion.staleText]
+                    .compactMap { $0 }
+                    .joined(separator: ", ")
+            )
         }
     }
 
@@ -104,6 +128,11 @@ private struct ToolPotionsView: View {
                 Text(potion.refillText)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if let staleText = potion.staleText {
+                    Text(staleText)
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
             }
             .monospacedDigit()
         }
