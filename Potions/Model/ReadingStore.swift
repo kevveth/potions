@@ -20,7 +20,6 @@ final class ReadingStore {
 
     private var readings: [Tool: Reading] = [:]
     private var demoSource: DemoReadingSource
-    @ObservationIgnored private var ticking: Task<Void, Never>?
     private let clock: () -> Date
 
     init(isDemoMode: Bool, clock: @escaping () -> Date = { Date() }) {
@@ -51,12 +50,11 @@ final class ReadingStore {
         displayModel = DisplayModel(readings: readings, now: clock())
     }
 
-    /// Ticks every 2 seconds for as long as the store lives.
+    /// Ticks every 2 seconds until the app quits. Call once, at launch.
     func startTicking() {
-        ticking?.cancel()
-        ticking = Task { [weak self] in
-            while !Task.isCancelled {
-                self?.tick()
+        Task {
+            while true {
+                tick()
                 try? await Task.sleep(for: .seconds(2))
             }
         }
