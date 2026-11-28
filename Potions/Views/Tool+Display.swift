@@ -1,14 +1,6 @@
 import SwiftUI
 
 extension Tool {
-    /// As the popover and VoiceOver show it.
-    var name: String {
-        switch self {
-        case .claude: "Claude"
-        case .codex: "Codex"
-        }
-    }
-
     /// Claude is amber, turning red when Low. Codex is teal, turning violet when Low.
     /// The teal is as bright as the amber, so both read equally well when tiny.
     /// On a light menu bar both are deeper, so they don't wash out.

@@ -173,12 +173,8 @@ private struct ToolPotionsView: View {
                 isAnimated: isAnimated
             )
             .accessibilityElement()
-            .accessibilityLabel("\(tool.name) \(window.shortName)")
-            .accessibilityValue(
-                [potion.level.text, potion.refillText, potion.staleText]
-                    .compactMap { $0 }
-                    .joined(separator: ", ")
-            )
+            .accessibilityLabel(potion.spokenLabel)
+            .accessibilityValue(potion.spokenValue)
         }
     }
 

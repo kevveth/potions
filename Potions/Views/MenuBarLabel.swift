@@ -5,7 +5,10 @@ struct MenuBarLabel: View {
     let store: ReadingStore
 
     var body: some View {
-        MenuBarImage(potions: store.displayModel.menuBarPotions)
+        MenuBarImage(
+            potions: store.displayModel.menuBarPotions,
+            spokenText: store.displayModel.menuBarSpokenText
+        )
     }
 }
 
@@ -16,20 +19,14 @@ struct MenuBarLabel: View {
 /// flowing animation is for the popover only.
 private struct MenuBarImage: View {
     let potions: [MenuBarPotion]
+    let spokenText: String
     /// In points. As large as fits the shortest macOS menu bar with room to spare.
     private let potionSize = CGSize(width: 16, height: 20)
     private let lineWidth: CGFloat = 1.5
 
     var body: some View {
         Image(nsImage: render())
-            .accessibilityLabel(accessibilityText)
-    }
-
-    private var accessibilityText: String {
-        guard !potions.isEmpty else { return "Potions: no Readings" }
-        return potions
-            .map { "\($0.tool.name) \($0.window.shortName) \($0.level.text)\($0.isStale ? ", stale" : "")" }
-            .joined(separator: ", ")
+            .accessibilityLabel(spokenText)
     }
 
     /// The menu bar can be light or dark whatever the system appearance is (it
