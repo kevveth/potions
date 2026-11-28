@@ -26,8 +26,10 @@ struct WindowReading: Equatable, Sendable {
     var resetsAt: Date
 }
 
-/// One observation of a Tool's Windows.
+/// One observation of a Tool's Windows, taken at a known moment.
 struct Reading: Equatable, Sendable {
     var tool: Tool
     var windows: [Window: WindowReading]
+    /// When the Reading was taken. Stale is worked out from it (#5).
+    var takenAt: Date
 }

@@ -23,7 +23,7 @@ import SwiftUI
         store.receive(Reading(tool: tool, windows: [
             .fiveHour: WindowReading(percentUsed: used, resetsAt: Date() + 2 * 3600 + 14 * 60),
             .sevenDay: WindowReading(percentUsed: used / 2, resetsAt: Date() + 3 * 86_400 + 4 * 3600),
-        ]))
+        ], takenAt: Date()))
     }
     return store
 }

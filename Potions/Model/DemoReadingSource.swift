@@ -18,7 +18,7 @@ struct DemoReadingSource {
                 percentUsed: percentUsed, resetsAt: now + untilRefill
             )
         }
-        return Reading(tool: tool, windows: windows)
+        return Reading(tool: tool, windows: windows, takenAt: now)
     }
 
     /// Different starting points, so the Potions don't move in step and a Low one

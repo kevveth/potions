@@ -31,7 +31,7 @@ struct ReadingStoreTests {
         Reading(tool: tool, windows: [
             .fiveHour: WindowReading(percentUsed: fiveHourUsed, resetsAt: clock.now + fiveHourRefillsIn),
             .sevenDay: WindowReading(percentUsed: sevenDayUsed, resetsAt: clock.now + sevenDayRefillsIn),
-        ])
+        ], takenAt: clock.now)
     }
 
     @Test func levelIsWhatIsLeftOfEachWindow() throws {
@@ -159,7 +159,7 @@ struct ReadingStoreTests {
     @Test func aReadingWithNoWindowsLeavesTheToolHidden() {
         let store = makeStore()
 
-        store.receive(Reading(tool: .claude, windows: [:]))
+        store.receive(Reading(tool: .claude, windows: [:], takenAt: clock.now))
 
         #expect(store.displayModel.hiddenTools == [.claude, .codex])
         #expect(store.displayModel.potions.isEmpty)

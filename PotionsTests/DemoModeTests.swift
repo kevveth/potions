@@ -66,7 +66,7 @@ struct DemoModeTests {
         let store = makeStore(isDemoMode: false)
         store.receive(Reading(tool: .claude, windows: [
             .fiveHour: WindowReading(percentUsed: 99, resetsAt: clock.now + 60),
-        ]))
+        ], takenAt: clock.now))
 
         store.isDemoMode = true
 
@@ -79,7 +79,7 @@ struct DemoModeTests {
         let store = makeStore(isDemoMode: false)
         store.receive(Reading(tool: .claude, windows: [
             .fiveHour: WindowReading(percentUsed: 99, resetsAt: clock.now + 60),
-        ]))
+        ], takenAt: clock.now))
 
         clock.advance(by: 61)
         store.tick()
