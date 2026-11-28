@@ -9,6 +9,14 @@ enum Tool: CaseIterable, Sendable {
 /// (SwiftUI also has a `Window` type; inside this app the name means this one.)
 enum Window: CaseIterable, Sendable {
     case fiveHour, sevenDay
+
+    /// How long the Window lasts before it resets.
+    var length: TimeInterval {
+        switch self {
+        case .fiveHour: 5 * 3600
+        case .sevenDay: 7 * 86_400
+        }
+    }
 }
 
 /// What one Reading says about one Window.

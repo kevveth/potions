@@ -13,7 +13,7 @@ struct DemoReadingSource {
             let percentUsed = (startingPercentUsed(tool, window) + drained)
                 .truncatingRemainder(dividingBy: 100)
             // The countdown shrinks along with the Level, on the real Window's scale.
-            let untilRefill = (100 - percentUsed) / 100 * realLength(of: window)
+            let untilRefill = (100 - percentUsed) / 100 * window.length
             windows[window] = WindowReading(
                 percentUsed: percentUsed, resetsAt: now + untilRefill
             )
@@ -36,13 +36,6 @@ struct DemoReadingSource {
         switch window {
         case .fiveHour: 120
         case .sevenDay: 360
-        }
-    }
-
-    private func realLength(of window: Window) -> TimeInterval {
-        switch window {
-        case .fiveHour: 5 * 3600
-        case .sevenDay: 7 * 86_400
         }
     }
 }
