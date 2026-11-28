@@ -62,16 +62,17 @@ struct DemoModeTests {
         #expect(store.displayModel.potions.count == 4)
     }
 
-    @Test func demoModeReplacesEarlierReadings() throws {
+    @Test func turningDemoModeOnReplacesEarlierReadings() throws {
         let store = makeStore(isDemoMode: false)
         store.receive(Reading(tool: .claude, windows: [
             .fiveHour: WindowReading(percentUsed: 99, resetsAt: clock.now + 60),
         ]))
 
         store.isDemoMode = true
-        store.isDemoMode = false
 
-        #expect(store.displayModel.potions.isEmpty)
+        // Demo mode's Claude 5h Potion starts 28% used, not the earlier 99%.
+        #expect(try #require(store.displayModel.potion(.claude, .fiveHour)).level == 72)
+        #expect(store.displayModel.potions.count == 4)
     }
 
     @Test func tickShowsRefillWhenDemoModeIsOff() throws {

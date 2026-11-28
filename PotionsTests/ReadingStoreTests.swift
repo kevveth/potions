@@ -157,6 +157,15 @@ struct ReadingStoreTests {
         #expect(store.displayModel.potions.map(\.tool) == [.codex, .codex])
     }
 
+    @Test func aReadingWithNoWindowsLeavesTheToolHidden() {
+        let store = makeStore()
+
+        store.receive(Reading(tool: .claude, windows: [:]))
+
+        #expect(store.displayModel.hiddenTools == [.claude, .codex])
+        #expect(store.displayModel.potions.isEmpty)
+    }
+
     @Test func menuBarShowsTheFiveHourPotionsClaudeFirst() {
         let store = makeStore()
 

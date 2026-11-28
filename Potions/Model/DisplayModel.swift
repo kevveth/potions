@@ -54,7 +54,8 @@ struct MenuBarPotion: Equatable, Sendable {
 /// Everything the UI shows, worked out from the latest Readings and the current time.
 struct DisplayModel: Equatable, Sendable {
     var potions: [PotionDisplay] = []
-    /// Tools with no Potions to show. For now, those without a Reading.
+    /// Tools with no Potions to show. For now, those without a Reading, or whose
+    /// Reading has no Windows.
     var hiddenTools: Set<Tool> = Set(Tool.allCases)
 
     var menuBarPotions: [MenuBarPotion] {
@@ -73,7 +74,6 @@ extension DisplayModel {
     init(readings: [Tool: Reading], now: Date) {
         for tool in Tool.allCases {
             guard let reading = readings[tool] else { continue }
-            hiddenTools.remove(tool)
             for window in Window.allCases {
                 guard let windowReading = reading.windows[window] else { continue }
                 potions.append(PotionDisplay(
@@ -81,5 +81,6 @@ extension DisplayModel {
                 ))
             }
         }
+        hiddenTools.subtract(potions.map(\.tool))
     }
 }
