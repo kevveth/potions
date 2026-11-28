@@ -8,6 +8,7 @@ struct PotionsApp: App {
         // Demo mode is the only source of Readings so far.
         let store = ReadingStore(isDemoMode: true)
         store.startTicking()
+        store.startUpdatingDisplay()
         _store = State(initialValue: store)
     }
 
