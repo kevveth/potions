@@ -14,9 +14,7 @@ final class ReadingStore {
         didSet {
             guard isDemoMode != oldValue else { return }
             readings = [:]
-            demoModeSwitches += 1
-            runningChecks.values.forEach { $0.cancel() }
-            runningChecks = [:]
+            Tool.allCases.forEach(discardRunningCheck)
             demoSource = DemoReadingSource(startedAt: clock())
             tick()
             if !isDemoMode {
@@ -34,9 +32,9 @@ final class ReadingStore {
     /// The check running for each Tool. A new request for that Tool waits for it
     /// instead of starting another.
     @ObservationIgnored private var runningChecks: [Tool: Task<Void, Never>] = [:]
-    /// Counts switches to or from Demo mode, so a check that was running during one
-    /// is discarded.
-    @ObservationIgnored private var demoModeSwitches = 0
+    /// Counts, per Tool, the checks discarded by switching Demo mode or changing the
+    /// CLI path, so a check that was running during one of those is ignored.
+    @ObservationIgnored private var discardedChecks: [Tool: Int] = [:]
     @ObservationIgnored private var lastPopoverRefresh: Date?
 
     init(
@@ -78,6 +76,30 @@ final class ReadingStore {
         await refresh()
     }
 
+    /// The CLI path the user set in settings for the Tool, if any.
+    func cliPath(for tool: Tool) -> String? {
+        cliPaths.path(for: tool.cliName)
+    }
+
+    /// Saves a CLI path for the Tool, or clears it with nil, then checks the Tool
+    /// again, discarding any check still running under the old path. Returns false,
+    /// saving nothing, if the path isn't an executable file.
+    func setCLIPath(_ path: String?, for tool: Tool) -> Bool {
+        if let path, !CLILocator.isExecutableFile(URL(filePath: path)) { return false }
+        cliPaths.setPath(path, for: tool.cliName)
+        discardRunningCheck(for: tool)
+        if !isDemoMode, let source = liveSources.first(where: { $0.tool == tool }) {
+            Task { await check(source) }
+        }
+        return true
+    }
+
+    private func discardRunningCheck(for tool: Tool) {
+        discardedChecks[tool, default: 0] += 1
+        runningChecks[tool]?.cancel()
+        runningChecks[tool] = nil
+    }
+
     /// Checks every 5 minutes until the app quits. Call once, at launch.
     func startRefreshing() {
         Task {
@@ -94,10 +116,10 @@ final class ReadingStore {
         if let running = runningChecks[tool] {
             return await running.value
         }
-        let switches = demoModeSwitches
+        let discarded = discardedChecks[tool]
         let running = Task {
             let result = await source.check()
-            guard demoModeSwitches == switches else { return }
+            guard discardedChecks[tool] == discarded else { return }
             runningChecks[tool] = nil
             apply(result, for: tool)
         }

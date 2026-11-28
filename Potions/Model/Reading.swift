@@ -3,6 +3,14 @@ import Foundation
 /// An AI coding assistant whose usage is shown.
 enum Tool: CaseIterable, Sendable {
     case claude, codex
+
+    /// The name of the Tool's CLI.
+    var cliName: String {
+        switch self {
+        case .claude: "claude"
+        case .codex: "codex"
+        }
+    }
 }
 
 /// A rolling usage limit a Tool enforces.

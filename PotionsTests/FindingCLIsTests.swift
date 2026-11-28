@@ -203,4 +203,73 @@ struct FindingCLIsTests {
             disk.folder("elsewhere").path, usualFolder.path, "/usr/bin", "/bin", "/opt/node/bin",
         ].joined(separator: ":"))
     }
+
+    // MARK: - Settings
+
+    @Test func aPathSetFromSettingsIsUsedForTheNextCheck() async throws {
+        disk.executable("usual/codex")
+        let chosen = disk.executable("chosen/codex")
+        let runner = codex()
+        let store = makeStore(runner)
+
+        #expect(store.setCLIPath(chosen.path, for: .codex))
+        await store.refresh()
+
+        #expect(store.cliPath(for: .codex) == chosen.path)
+        #expect(await runner.launches.map(\.executable.path) == [chosen.path])
+    }
+
+    @Test(arguments: ["missing/codex", "notRunnable/codex", "aFolder"])
+    func anInvalidPathFromSettingsIsReportedAndNotSaved(invalid: String) async throws {
+        disk.file("notRunnable/codex")
+        disk.folder("aFolder")
+        let earlier = disk.executable("earlier/codex")
+        let runner = codex()
+        let store = makeStore(runner)
+        #expect(store.setCLIPath(earlier.path, for: .codex))
+
+        #expect(!store.setCLIPath(disk.root.appending(path: invalid).path, for: .codex))
+        await store.refresh()
+
+        #expect(store.cliPath(for: .codex) == earlier.path)
+        #expect(await runner.launches.map(\.executable.path) == [earlier.path])
+    }
+
+    @Test func clearingThePathInSettingsGoesBackToTheUsualLocations() async throws {
+        let usual = disk.executable("usual/codex")
+        let runner = codex()
+        let store = makeStore(runner)
+        #expect(store.setCLIPath(disk.executable("chosen/codex").path, for: .codex))
+
+        #expect(store.setCLIPath(nil, for: .codex))
+        await store.refresh()
+
+        #expect(store.cliPath(for: .codex) == nil)
+        #expect(await runner.launches.map(\.executable.path) == [usual.path])
+    }
+
+    @Test func aCheckStillRunningUnderTheOldPathIsDiscarded() async throws {
+        let old = disk.executable("old/codex")
+        let new = disk.executable("new/codex")
+        paths.setPath(old.path, for: "codex")
+        // Replies go out in the order they're asked for. The slow check under the old
+        // path asks last, so it gets the second: 40% used.
+        let runner = codex(fiveHourUsed: [10, 40])
+        await runner.holdNextLaunch()
+        let store = makeStore(runner)
+        let slowCheck = Task { await store.refresh() }
+        await runner.waitForLaunches(1)
+
+        #expect(store.setCLIPath(new.path, for: .codex))
+        // A check under the new path starts at once.
+        while store.displayModel.potion(.codex, .fiveHour) == nil {
+            await Task.yield()
+        }
+        await runner.releaseHeldLaunch()
+        await slowCheck.value
+
+        #expect(await runner.launches.map(\.executable.path) == [old.path, new.path])
+        // The new check's 10% used stands; the slow check's 40% is discarded.
+        #expect(try #require(store.displayModel.potion(.codex, .fiveHour)).level.percent == 90)
+    }
 }
