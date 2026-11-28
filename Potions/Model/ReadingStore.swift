@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Observation
 
 /// Holds the latest Reading per Tool, in memory only, and exposes the display model.
@@ -17,6 +17,7 @@ final class ReadingStore {
             Tool.allCases.forEach(discardRunningCheck)
             demoSource = DemoReadingSource(startedAt: clock())
             tick()
+            if hasStarted { restartDisplayLoop() }
             if !isDemoMode {
                 Task { await refresh() }
             }
@@ -31,6 +32,8 @@ final class ReadingStore {
     private let clock: () -> Date
     private let calendar: Calendar
     private let locale: Locale
+    /// Waits between steps of the loops. Tests pass one they release by hand.
+    private let sleep: @Sendable (Duration) async throws -> Void
     /// The check running for each Tool. A new request for that Tool waits for it
     /// instead of starting another.
     @ObservationIgnored private var runningChecks: [Tool: Task<Void, Never>] = [:]
@@ -38,6 +41,11 @@ final class ReadingStore {
     /// CLI path, so a check that was running during one of those is ignored.
     @ObservationIgnored private var discardedChecks: [Tool: Int] = [:]
     @ObservationIgnored private var lastPopoverRefresh: Date?
+    /// Whether `start()` has been called, so that switching Demo mode restarts the
+    /// display loop only once the app is running its loops.
+    @ObservationIgnored private var hasStarted = false
+    /// The loop recomputing the display, at the cadence of the current mode.
+    @ObservationIgnored private var displayLoop: Task<Void, Never>?
 
     init(
         isDemoMode: Bool,
@@ -45,7 +53,8 @@ final class ReadingStore {
         calendar: Calendar = .autoupdatingCurrent,
         locale: Locale = .autoupdatingCurrent,
         liveSources: [any LiveReadingSource] = [],
-        cliPaths: any CLIPathOverrides = SavedCLIPaths()
+        cliPaths: any CLIPathOverrides = SavedCLIPaths(),
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         self.isDemoMode = isDemoMode
         self.clock = clock
@@ -53,6 +62,7 @@ final class ReadingStore {
         self.locale = locale
         self.liveSources = liveSources
         self.cliPaths = cliPaths
+        self.sleep = sleep
         demoSource = DemoReadingSource(startedAt: clock())
         tick()
     }
@@ -109,16 +119,6 @@ final class ReadingStore {
         runningChecks[tool] = nil
     }
 
-    /// Checks every 5 minutes until the app quits. Call once, at launch.
-    func startRefreshing() {
-        Task {
-            while true {
-                await refresh()
-                try? await Task.sleep(for: .seconds(300))
-            }
-        }
-    }
-
     /// Runs one check for the source's Tool, or waits for the one already running.
     private func check(_ source: any LiveReadingSource) async {
         let tool = source.tool
@@ -148,8 +148,8 @@ final class ReadingStore {
         }
     }
 
-    /// One step of the app's timer: takes new made-up Readings in Demo mode, then
-    /// recomputes the display model.
+    /// Time moved on: takes new made-up Readings in Demo mode, then recomputes the
+    /// display model so a Refill or a Reading turning Stale shows without a new Reading.
     func tick() {
         if isDemoMode {
             for tool in Tool.allCases {
@@ -159,17 +159,43 @@ final class ReadingStore {
         updateDisplay()
     }
 
-    /// Recomputes the display model for the current time.
-    func updateDisplay() {
+    private func updateDisplay() {
         displayModel = DisplayModel(readings: readings, now: clock(), calendar: calendar, locale: locale)
     }
 
-    /// Ticks every 2 seconds until the app quits. Call once, at launch.
-    func startTicking() {
-        Task {
+    /// Starts checking every 5 minutes, ticking every 2 seconds in Demo mode or every
+    /// minute otherwise, and ticking (with no check) when the Mac wakes. Call once, at
+    /// launch. Tests pass their own notification center.
+    func start(wakeNotifications: NotificationCenter = NSWorkspace.shared.notificationCenter) {
+        hasStarted = true
+        // The observation lasts as long as the notification center: for the app's
+        // lifetime, so its token isn't kept. Waking only recomputes: no new check.
+        _ = wakeNotifications.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
+        let sleep = sleep
+        Task { [weak self] in
             while true {
+                await self?.refresh()
+                do { try await sleep(.seconds(300)) } catch { return }
+                if self == nil { return }
+            }
+        }
+        restartDisplayLoop()
+    }
+
+    /// Replaces the display loop with one at the current mode's cadence.
+    private func restartDisplayLoop() {
+        displayLoop?.cancel()
+        let interval: Duration = isDemoMode ? .seconds(2) : .seconds(60)
+        let sleep = sleep
+        displayLoop = Task { [weak self] in
+            while true {
+                do { try await sleep(interval) } catch { return }
+                guard !Task.isCancelled, let self else { return }
                 tick()
-                try? await Task.sleep(for: .seconds(2))
             }
         }
     }

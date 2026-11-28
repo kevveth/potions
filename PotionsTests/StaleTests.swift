@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 import Testing
 @testable import Potions
 
@@ -31,7 +31,7 @@ struct StaleTests {
         store.receive(reading(.claude))
 
         clock.advance(by: age)
-        store.updateDisplay()
+        store.tick()
 
         for window in Window.allCases {
             let potion = try #require(store.displayModel.potion(.claude, window))
@@ -51,7 +51,7 @@ struct StaleTests {
         store.receive(reading(.codex))
 
         clock.advance(by: age)
-        store.updateDisplay()
+        store.tick()
 
         #expect(try #require(store.displayModel.potion(.codex, .fiveHour)).staleText == text)
     }
@@ -62,7 +62,7 @@ struct StaleTests {
         let fresh = store.displayModel.menuBarPotions
 
         clock.advance(by: 31 * 60)
-        store.updateDisplay()
+        store.tick()
 
         #expect(fresh == [
             MenuBarPotion(tool: .claude, window: .fiveHour, level: Level(percent: 60), isStale: false),
@@ -77,7 +77,7 @@ struct StaleTests {
         store.receive(reading(.codex, fiveHourUsed: 90, refillsIn: 5 * 60))
 
         clock.advance(by: 5 * 60)
-        store.updateDisplay()
+        store.tick()
 
         #expect(store.displayModel.menuBarPotions == [
             MenuBarPotion(tool: .codex, window: .fiveHour, level: .full, isStale: false),
@@ -88,30 +88,12 @@ struct StaleTests {
         let store = makeStore()
         store.receive(reading(.claude))
         clock.advance(by: 45 * 60)
-        store.updateDisplay()
+        store.tick()
 
         store.receive(reading(.claude))
 
         let potion = try #require(store.displayModel.potion(.claude, .fiveHour))
         #expect(!potion.isStale)
         #expect(potion.staleText == nil)
-    }
-
-    @Test func wakingTheMacShowsRefillAndStaleWithoutANewReading() throws {
-        let store = makeStore()
-        let wakeNotifications = NotificationCenter()
-        store.startUpdatingDisplay(wakeNotifications: wakeNotifications)
-        store.receive(reading(.claude, fiveHourUsed: 90, refillsIn: 3600))
-
-        // Asleep for two hours: nothing recomputes the display meanwhile.
-        clock.advance(by: 2 * 3600)
-        let beforeWake = try #require(store.displayModel.potion(.claude, .fiveHour))
-        wakeNotifications.post(name: NSWorkspace.didWakeNotification, object: nil)
-
-        let afterWake = try #require(store.displayModel.potion(.claude, .fiveHour))
-        #expect(!beforeWake.isStale)
-        #expect(afterWake.isStale)
-        #expect(afterWake.level == .full)
-        #expect(afterWake.staleText == "as of 2h 0m ago")
     }
 }

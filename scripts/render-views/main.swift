@@ -39,7 +39,7 @@ import SwiftUI
         ], takenAt: tool == .codex ? now - 40 * 60 : now))
     }
     now += 1
-    store.updateDisplay()
+    store.tick()
     return store
 }
 
