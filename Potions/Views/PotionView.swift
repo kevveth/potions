@@ -137,8 +137,10 @@ private struct LiquidView: View, Animatable {
         var path = Path()
         path.move(to: CGPoint(x: 0, y: size.height))
         for x in stride(from: 0, through: size.width, by: max(size.width / 40, 0.5)) {
-            let angle = x / wavelength * 2 * .pi
-            let wave = 0.7 * sin(angle + time * 2.2) + 0.3 * sin(2 * angle - time * 1.3)
+            // In Double, since mixing CGFloat and Double inside sin is ambiguous to
+            // Xcode 16's compiler.
+            let angle = Double(x / wavelength) * 2 * .pi
+            let wave = CGFloat(0.7 * sin(angle + time * 2.2) + 0.3 * sin(2 * angle - time * 1.3))
             path.addLine(to: CGPoint(x: x, y: surface + amplitude * wave))
         }
         path.addLine(to: CGPoint(x: size.width, y: size.height))
