@@ -11,19 +11,20 @@ Status: design agreed 2026-11-27; data sources revised 2026-11-28. Demo mode (#2
 | Form | Native SwiftUI menu-bar app (`MenuBarExtra`, window style). macOS 14 Sonoma or later. |
 | Potions | Four: Claude 5h, Claude 7d, Codex 5h, Codex 7d. The 5h Potions are large and in front; the 7d ones are smaller. |
 | Fill | The liquid height is the **Level** (what's left = `100 − used percent`). |
-| Menu bar | Two tiny 5h Potions (Claude, Codex), coloured, not template images. |
+| Menu bar | Two tiny 5h Potions (Claude, Codex), coloured, not template images. A Tool's tiny Potion is drawn empty while its 7d Potion reads 0%, because the 5h Level can't be used then. The popover's Potions always show their own Window. |
 | Colours | Claude: amber, turning red when **Low** (Level below 20%). Codex: teal, turning violet when Low. The 7d Potions use their Tool's colours. |
 | Drawing | 2D SwiftUI: bottle shape, liquid clipped inside it, a waving surface (`TimelineView` + `Canvas`), rising bubbles, a glass highlight. Keep the Potion drawing behind one view so a 3D version could replace it later. The wave and bubbles animate only while the popover is open. No Spline (its Apple export needs a paid plan). |
 | Animation | When a new **Reading** arrives, the liquid springs to the new Level. At **Refill** (the Window's reset time passes) it pours back to full, even without a new Reading. Between Readings it holds still: no estimating. |
 | Refresh | Ask both Tools for a Reading every 5 minutes, and again when the popover opens (at most once a minute). At most one check per Tool runs at a time. Live checks pause in Demo mode, and a result that arrives after a switch to or from Demo mode, or after a CLI path change, is discarded. |
 | Display updates | Recompute what's shown every minute and when the Mac wakes, so Refill and Stale appear without waiting for a new Reading. |
-| Appearance | A System / Light / Dark switch in the popover, remembered between launches. It changes only the popover: macOS draws the menu bar. |
-| Popover text | Per Potion: the Level as a percentage, "refills in 2h 14m", and "as of 40m ago" only when the Reading is **Stale**. |
+| Settings | One gear button in the popover's bottom-right corner opens a native menu: Appearance (a submenu), Demo mode, Launch at login, Choose Claude CLI…, Choose Codex CLI…, then Quit after a divider. ⌘Q still quits. The popover itself shows only the Potions, or the setup steps. |
+| Appearance | System / Light / Dark, in the settings menu, remembered between launches. It changes only the popover: macOS draws the menu bar. |
+| Popover text | Per Potion: the Level as a percentage, the Refill as a clock time, and "as of 40m ago" only when the Reading is **Stale**. The Refill reads "refills 3:40 PM" when it's today and "refills Tue 3:00 AM" on another day, in the Mac's 12h or 24h style, rounded to the nearest minute. VoiceOver reads the same text. The Stale age stays relative, because it says how far to trust the Level. |
 | Stale | A Reading older than 30 minutes is Stale (for example, the checks keep failing or the Mac is offline), and its Potions dim. |
 | Missing data | A Tool is hidden only on clear evidence: its CLI isn't found or can't run, it reports not being signed in, or it reports no plan limits (Claude's `rate_limits_available` is false). A timeout, crash, empty or unrecognised reply keeps the previous Reading instead. If neither Tool has a Reading (and **Demo mode** is off), the menu bar shows one empty outline, and the popover shows setup steps. |
 | History | Keep only each Tool's latest Reading, in memory. |
 | Demo mode | A toggle that drives the Potions with made-up Readings that drain and refill. Used for building, previews, screenshots and sharing. |
-| Launch at login | A toggle in the popover (`SMAppService.mainApp`), off until the user turns it on. The toggle shows `SMAppService.mainApp.status` each time, rather than a saved copy, so it stays right when the user changes it in System Settings. Registration errors and "needs approval" are shown. |
+| Launch at login | A checkmarked item in the settings menu (`SMAppService.mainApp`), off until the user turns it on. The toggle shows `SMAppService.mainApp.status` each time, rather than a saved copy, so it stays right when the user changes it in System Settings. Registration errors and "needs approval" are shown as a line in the menu under it. |
 | Sandbox | Off. The app runs the user's own `claude` and `codex` CLIs, which need the user's logins and their own folders; a sandboxed app can't do that. |
 | Privacy | The app makes no network requests and handles no credentials itself. It only runs the two CLIs, which contact their own services with their own logins. |
 | Sharing | Planned for later, as a notarized download (needs an Apple Developer account). Not the Mac App Store. |
@@ -94,7 +95,7 @@ The useful part of the result:
 ### Finding the CLIs
 
 Apps launched from Finder don't get the shell's `PATH`. In order of precedence:
-1. A path the user set in settings.
+1. A path the user chose in the settings menu. Choose Claude CLI… and Choose Codex CLI… open a file picker. Each item shows the chosen path and offers to clear it, and a choice that isn't an executable file is reported, not saved.
 2. The usual install locations: `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`.
 3. The user's login shell: `$SHELL -lc 'command -v claude'`. Give up after 5 seconds, and use the last output line only if it's an absolute path.
 
@@ -121,9 +122,9 @@ PotionsApp (MenuBarExtra)
 ├── MenuBarLabel                  two tiny 5h Potions rendered to an NSImage
 └── PopoverView
     ├── PotionView (×4)           bottle, liquid, wave, bubbles, Low colour, dimming
-    ├── details text              %, refill countdown, Stale age
+    ├── details text              %, refill time, Stale age
     ├── SetupView                 shown when no Tool has a Reading
-    └── settings row              demo mode, launch at login, quit
+    └── settings menu             appearance, demo mode, launch at login, CLI paths, quit
 ```
 
 - **Process cleanup:** send the CLI's stderr to the null device, so it can never fill up and block the CLI. Read stdout line by line and match the reply by its request id. Give each check 15 seconds. Whether it succeeds, times out or is cancelled, close stdin, terminate the process if it's still running, and wait for it to exit, so no process is left behind. On failure, keep the previous Reading.
@@ -159,3 +160,4 @@ PotionsApp (MenuBarExtra)
 - A Reading history, for pace and trends.
 - Notarized distribution (needs an Apple Developer account, $99/year).
 - A 3D Potion (RealityKit with a Blender model).
+- Notifications, such as at a Refill or when a Potion turns Low. They need a permission prompt and a setting to turn them off.
