@@ -1,6 +1,13 @@
 # Potions
 
-A macOS menu-bar app that shows how much of your Claude and Codex usage limits is left, as animated potion bottles. See [docs/spec.md](docs/spec.md) for the design and [GLOSSARY.md](GLOSSARY.md) for the terms.
+A macOS menu-bar app that shows how much of your Claude and Codex usage limits is left, as animated potion bottles.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/popover-dark.png">
+  <img src="docs/images/popover-light.png" alt="The Potions popover in Demo mode: Claude's 5h and 7d Potions in amber, Codex's in teal and violet, each with its Level and refill time" width="360">
+</picture>
+
+It asks your own `claude` and `codex` CLIs for your limits. That uses no tokens, and Potions itself makes no network requests and saves nothing to disk.
 
 Status: early. The app starts with Demo mode off and shows your real Claude and Codex usage. Turn on Demo mode in the gear menu to see made-up Readings instead.
 
@@ -70,3 +77,9 @@ These checks don't run a model or use any tokens. The numbers come from your acc
 ## What is stored locally
 
 Nothing is written to disk: Potions keeps only the latest Readings in memory. It makes no network requests and never reads your logins itself; the CLIs handle that.
+
+## Contributing
+
+Issues and pull requests are welcome. [docs/spec.md](docs/spec.md) has the design and [GLOSSARY.md](GLOSSARY.md) the terms; please use those terms in code and issues. Run `scripts/check.sh` before opening a pull request; CI runs the same thing.
+
+Tests never run the real CLIs, and test fixtures are made up, never copied from a real account. [AGENTS.md](AGENTS.md) has the project rules for coding agents. If you use Claude Code, `.claude/settings.json` runs a `git fetch` at the start of each session to warn when your branch is behind `main`.

@@ -1,0 +1,37 @@
+name: Bug report
+description: Something in Potions doesn't work as expected.
+labels: [needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please don't paste tokens, logins, or anything that identifies your Claude or ChatGPT account. Percentages and times are fine.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: "15.2"
+    validations:
+      required: true
+  - type: input
+    id: cli-versions
+    attributes:
+      label: CLI versions
+      description: The output of `claude --version` and `codex --version`, for whichever you use.
+  - type: dropdown
+    id: demo-mode
+    attributes:
+      label: Does it happen in Demo mode too?
+      description: Turn on Demo mode from the gear menu in the popover.
+      options:
+        - "Yes"
+        - "No, only with real usage"
+        - "Didn't try"
+    validations:
+      required: true
