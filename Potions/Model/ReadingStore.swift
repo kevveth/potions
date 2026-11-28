@@ -84,7 +84,8 @@ final class ReadingStore {
 
     /// The CLI path the user set in settings for the Tool, if any.
     func cliPath(for tool: Tool) -> String? {
-        cliPaths.path(for: tool.cliName)
+        access(keyPath: \.cliPaths)
+        return cliPaths.path(for: tool.cliName)
     }
 
     /// Saves a CLI path for the Tool, or clears it with nil, then checks the Tool
@@ -92,7 +93,9 @@ final class ReadingStore {
     /// saving nothing, if the path isn't an executable file.
     func setCLIPath(_ path: String?, for tool: Tool) -> Bool {
         if let path, !CLILocator.isExecutableFile(URL(filePath: path)) { return false }
-        cliPaths.setPath(path, for: tool.cliName)
+        withMutation(keyPath: \.cliPaths) {
+            cliPaths.setPath(path, for: tool.cliName)
+        }
         discardRunningCheck(for: tool)
         if !isDemoMode, let source = liveSources.first(where: { $0.tool == tool }) {
             Task { await check(source) }

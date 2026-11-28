@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// What opens from the menu bar: every Potion, the appearance switch, CLI paths,
-/// Demo mode and Quit.
+/// Shows the Potions or setup steps, with a gear menu for settings and Quit.
 struct PopoverView: View {
     @Bindable var store: ReadingStore
     /// A preference, so it is remembered between launches.
@@ -10,6 +9,7 @@ struct PopoverView: View {
     /// redraw anything in the background.
     @State private var isOpen = false
     @State private var launchAtLogin = LaunchAtLogin()
+    @State private var invalidCLIChoices: Set<Tool> = []
 
     var body: some View {
         VStack(spacing: 16) {
@@ -27,33 +27,18 @@ struct PopoverView: View {
                 }
             }
 
-            Divider()
-
-            Picker("Appearance", selection: $appearance) {
-                ForEach(PopoverAppearance.allCases, id: \.self) { choice in
-                    Text(choice.title).tag(choice)
-                }
-            }
-            .pickerStyle(.segmented)
-
-            // For a CLI Potions can't find on its own. Closed by default.
-            DisclosureGroup("CLI paths") {
-                CLIPathsView(store: store).padding(.top, 6)
-            }
-
-            LaunchAtLoginView(model: launchAtLogin)
-
-            HStack {
-                Toggle("Demo mode", isOn: $store.isDemoMode)
-                    .toggleStyle(.switch)
-                    .controlSize(.small)
-                Spacer()
-                Button("Quit") { NSApplication.shared.terminate(nil) }
-                    .keyboardShortcut("q")
-            }
+            settingsMenu.frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(16)
         .frame(width: 360)
+        .background(alignment: .bottomTrailing) {
+            // Keep the shortcut available when the gear menu is closed.
+            Button("Quit", action: quit)
+                .keyboardShortcut("q")
+                .opacity(0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
         .trackingWhetherOnScreen($isOpen)
         // The popover is the app's only window, so setting the app's appearance
         // changes just the popover.
@@ -66,6 +51,82 @@ struct PopoverView: View {
             launchAtLogin.refresh()
             Task { await store.popoverOpened() }
         }
+    }
+
+    private var settingsMenu: some View {
+        Menu {
+            Picker("Appearance", selection: $appearance) {
+                ForEach(PopoverAppearance.allCases, id: \.self) { choice in
+                    Text(choice.title).tag(choice)
+                }
+            }
+            .pickerStyle(.menu)
+
+            Toggle("Demo mode", isOn: $store.isDemoMode)
+            Toggle("Launch at login", isOn: Binding(
+                get: { launchAtLogin.isOn }, set: launchAtLogin.set
+            ))
+            if let errorText = launchAtLogin.errorText {
+                Text(errorText).disabled(true)
+            } else if launchAtLogin.needsApproval {
+                Text("Approve Potions in System Settings > General > Login Items.").disabled(true)
+            }
+
+            Divider()
+            ForEach(Tool.allCases, id: \.self) { tool in
+                cliPathMenu(for: tool)
+            }
+
+            Divider()
+            Button("Quit", action: quit).keyboardShortcut("q")
+        } label: {
+            Label("Settings", systemImage: "gearshape")
+                .labelStyle(.iconOnly)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .menuOrder(.fixed)
+        .fixedSize()
+    }
+
+    @ViewBuilder
+    private func cliPathMenu(for tool: Tool) -> some View {
+        if let path = store.cliPath(for: tool) {
+            Menu("\(tool.name) CLI (\(path))") {
+                Button("Choose…") { chooseCLI(for: tool) }
+                Button("Clear") { setCLIPath(nil, for: tool) }
+            }
+        } else {
+            Button("Choose \(tool.name) CLI…") { chooseCLI(for: tool) }
+        }
+        if invalidCLIChoices.contains(tool) {
+            Text("Not an executable file, so not saved.").disabled(true)
+        }
+    }
+
+    private func chooseCLI(for tool: Tool) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.showsHiddenFiles = true
+        NSApplication.shared.activate()
+        panel.begin { response in
+            guard response == .OK, let url = panel.url else { return }
+            setCLIPath(url.path, for: tool)
+        }
+    }
+
+    private func setCLIPath(_ path: String?, for tool: Tool) {
+        if store.setCLIPath(path, for: tool) {
+            invalidCLIChoices.remove(tool)
+        } else {
+            invalidCLIChoices.insert(tool)
+        }
+    }
+
+    private func quit() {
+        NSApplication.shared.terminate(nil)
     }
 }
 

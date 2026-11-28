@@ -9,7 +9,7 @@ struct SetupView: View {
                 .foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 4) {
                 Text("1. Install `claude` or `codex`, and sign in.")
-                Text("2. If Potions can't find it, set its path under CLI paths.")
+                Text("2. If Potions can't find it, choose it from the gear menu.")
                 Text("3. Or turn on Demo mode to try it with made-up Readings.")
             }
             .fixedSize(horizontal: false, vertical: true)
