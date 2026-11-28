@@ -12,7 +12,8 @@ struct MenuBarLabel: View {
 /// A menu-bar label only shows simple content such as an image, and template images
 /// lose their colour. So the Potions are drawn into a non-template image. SwiftUI
 /// can skip running `body` while `potions` is unchanged, but doesn't promise to.
-/// In Demo mode the Levels change on every tick anyway.
+/// In Demo mode the Levels change on every tick anyway. The image is still: the
+/// flowing animation is for the popover only.
 private struct MenuBarImage: View {
     let potions: [MenuBarPotion]
     /// In points. As large as fits the shortest macOS menu bar with room to spare.
@@ -27,7 +28,7 @@ private struct MenuBarImage: View {
     private var accessibilityText: String {
         guard !potions.isEmpty else { return "Potions: no Readings" }
         return potions
-            .map { "\($0.tool.name) 5h \($0.level.text)" }
+            .map { "\($0.tool.name) 5h \($0.level.text)\($0.isStale ? ", stale" : "")" }
             .joined(separator: ", ")
     }
 
@@ -72,7 +73,8 @@ private struct MenuBarImage: View {
                         isLow: potion.level.isLow, onLightBar: onLightBar
                     ),
                     glass: glass,
-                    lineWidth: lineWidth
+                    lineWidth: lineWidth,
+                    isStale: potion.isStale
                 )
                 .frame(width: potionSize.width, height: potionSize.height)
             }

@@ -172,8 +172,8 @@ struct ReadingStoreTests {
         store.receive(reading(.claude, fiveHourUsed: 25, sevenDayUsed: 2))
 
         #expect(store.displayModel.menuBarPotions == [
-            MenuBarPotion(tool: .claude, level: Level(percent: 75)),
-            MenuBarPotion(tool: .codex, level: Level(percent: 15)),
+            MenuBarPotion(tool: .claude, level: Level(percent: 75), isStale: false),
+            MenuBarPotion(tool: .codex, level: Level(percent: 15), isStale: false),
         ])
     }
 }

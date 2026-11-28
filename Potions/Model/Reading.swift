@@ -30,6 +30,6 @@ struct WindowReading: Equatable, Sendable {
 struct Reading: Equatable, Sendable {
     var tool: Tool
     var windows: [Window: WindowReading]
-    /// When the Reading was taken. Stale is worked out from it (#5).
+    /// When the Reading was taken. Stale is worked out from it.
     var takenAt: Date
 }

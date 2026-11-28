@@ -6,6 +6,9 @@ struct PopoverView: View {
     @Bindable var store: ReadingStore
     /// A preference, so it is remembered between launches.
     @AppStorage("popoverAppearance") private var appearance = PopoverAppearance.system
+    /// The wave and bubbles move only while this is true, so the app doesn't
+    /// redraw anything in the background.
+    @State private var isOpen = false
 
     var body: some View {
         VStack(spacing: 16) {
@@ -18,7 +21,9 @@ struct PopoverView: View {
                 HStack(alignment: .top, spacing: 24) {
                     ForEach(Tool.allCases, id: \.self) { tool in
                         if !store.displayModel.hiddenTools.contains(tool) {
-                            ToolPotionsView(tool: tool, model: store.displayModel)
+                            ToolPotionsView(
+                                tool: tool, model: store.displayModel, isAnimated: isOpen
+                            )
                         }
                     }
                 }
@@ -44,6 +49,7 @@ struct PopoverView: View {
         }
         .padding(16)
         .frame(width: 360)
+        .trackingWhetherOnScreen($isOpen)
         // The popover is the app's only window, so setting the app's appearance
         // changes just the popover.
         .onChange(of: appearance, initial: true) {
@@ -62,6 +68,7 @@ struct PopoverView: View {
 private struct ToolPotionsView: View {
     let tool: Tool
     let model: DisplayModel
+    let isAnimated: Bool
 
     var body: some View {
         VStack(spacing: 10) {
@@ -92,11 +99,17 @@ private struct ToolPotionsView: View {
                 level: potion.level,
                 liquid: tool.liquidColor(isLow: potion.level.isLow),
                 // Only the front Potion needs to hide what is behind it.
-                backing: window == .fiveHour ? Color(nsColor: .windowBackgroundColor) : .clear
+                backing: window == .fiveHour ? Color(nsColor: .windowBackgroundColor) : .clear,
+                isStale: potion.isStale,
+                isAnimated: isAnimated
             )
-                .accessibilityElement()
-                .accessibilityLabel("\(tool.name) \(window.shortName)")
-                .accessibilityValue("\(potion.level.text), \(potion.refillText)")
+            .accessibilityElement()
+            .accessibilityLabel("\(tool.name) \(window.shortName)")
+            .accessibilityValue(
+                [potion.level.text, potion.refillText, potion.staleText]
+                    .compactMap { $0 }
+                    .joined(separator: ", ")
+            )
         }
     }
 
@@ -109,6 +122,11 @@ private struct ToolPotionsView: View {
                 Text(potion.refillText)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if let staleText = potion.staleText {
+                    Text(staleText)
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
             }
             .monospacedDigit()
         }

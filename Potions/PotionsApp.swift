@@ -9,6 +9,7 @@ struct PotionsApp: App {
         let store = ReadingStore(isDemoMode: false, liveSources: Self.liveSources)
         store.startTicking()
         store.startRefreshing()
+        store.startUpdatingDisplay()
         _store = State(initialValue: store)
     }
 
