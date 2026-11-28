@@ -16,7 +16,12 @@ struct PotionsApp: App {
     /// None while the app is only hosting the tests, which must never run a real CLI.
     private static var liveSources: [any LiveReadingSource] {
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { return [] }
-        let locator = CLILocator(overrides: SavedCLIPaths()), runner = SystemProcessRunner()
+        let runner = SystemProcessRunner()
+        let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
+        let locator = CLILocator(
+            overrides: SavedCLIPaths(),
+            loginShell: LoginShell(shell: URL(filePath: shell), runner: runner)
+        )
         return [
             ClaudeReadingSource(locator: locator, runner: runner),
             CodexReadingSource(locator: locator, runner: runner),
