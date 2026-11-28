@@ -49,6 +49,11 @@ struct PopoverView: View {
         .onChange(of: appearance, initial: true) {
             NSApplication.shared.appearance = appearance.nsAppearance
         }
+        // The popover's window becomes key each time it opens. (`onAppear` can run
+        // only the first time.)
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            Task { await store.popoverOpened() }
+        }
     }
 }
 
