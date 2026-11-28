@@ -13,15 +13,16 @@ Status: design agreed 2026-11-27; data sources revised 2026-11-28. Nothing built
 | Fill | The liquid height is the **Level** (what's left = `100 − used percent`). |
 | Menu bar | Two tiny 5h Potions (Claude, Codex), coloured, not template images. |
 | Colours | Claude: amber, turning red when **Low** (Level below 20%). Codex: teal, turning violet when Low. The 7d Potions use their Tool's colours. |
-| Drawing | 2D SwiftUI: bottle shape, liquid clipped inside it, a waving surface (`TimelineView` + `Canvas`), rising bubbles, a glass highlight. Keep the Potion drawing behind one view so a 3D version could replace it later. No Spline (its Apple export needs a paid plan). |
+| Drawing | 2D SwiftUI: bottle shape, liquid clipped inside it, a waving surface (`TimelineView` + `Canvas`), rising bubbles, a glass highlight. Keep the Potion drawing behind one view so a 3D version could replace it later. The wave and bubbles animate only while the popover is open. No Spline (its Apple export needs a paid plan). |
 | Animation | When a new **Reading** arrives, the liquid springs to the new Level. At **Refill** (the Window's reset time passes) it pours back to full, even without a new Reading. Between Readings it holds still: no estimating. |
-| Refresh | Ask both Tools for a Reading every 5 minutes, and again when the popover opens (at most once a minute). |
+| Refresh | Ask both Tools for a Reading every 5 minutes, and again when the popover opens (at most once a minute). At most one check per Tool runs at a time. Live checks pause in Demo mode, and a result that arrives after a switch to or from Demo mode, or after a CLI path change, is discarded. |
+| Display updates | Recompute what's shown every minute and when the Mac wakes, so Refill and Stale appear without waiting for a new Reading. |
 | Popover text | Per Potion: the Level as a percentage, "refills in 2h 14m", and "as of 40m ago" only when the Reading is **Stale**. |
 | Stale | A Reading older than 30 minutes is Stale (for example, the checks keep failing or the Mac is offline), and its Potions dim. |
-| Missing data | A Tool is hidden when its CLI isn't found, isn't signed in, or reports no plan limits. If neither Tool has a Reading (and **Demo mode** is off), the menu bar shows one empty outline, and the popover shows setup steps. |
+| Missing data | A Tool is hidden only on clear evidence: its CLI isn't found or can't run, it reports not being signed in, or it reports no plan limits (Claude's `rate_limits_available` is false). A timeout, crash, empty or unrecognised reply keeps the previous Reading instead. If neither Tool has a Reading (and **Demo mode** is off), the menu bar shows one empty outline, and the popover shows setup steps. |
 | History | Keep only each Tool's latest Reading, in memory. |
 | Demo mode | A toggle that drives the Potions with made-up Readings that drain and refill. Used for building, previews, screenshots and sharing. |
-| Launch at login | A toggle in the popover (`SMAppService.mainApp`), off until the user turns it on. |
+| Launch at login | A toggle in the popover (`SMAppService.mainApp`), off until the user turns it on. The toggle shows `SMAppService.mainApp.status` each time, rather than a saved copy, so it stays right when the user changes it in System Settings. Registration errors and "needs approval" are shown. |
 | Sandbox | Off. The app runs the user's own `claude` and `codex` CLIs, which need the user's logins and their own folders; a sandboxed app can't do that. |
 | Privacy | The app makes no network requests and handles no credentials itself. It only runs the two CLIs, which contact their own services with their own logins. |
 | Sharing | Planned for later, as a notarized download (needs an Apple Developer account). Not the Mac App Store. |
@@ -35,8 +36,10 @@ Both Readings come straight from each Tool's account, so they include usage on o
 Run the user's `claude` CLI in stream-JSON mode and send one control request on stdin:
 
 ```bash
-claude -p --input-format stream-json --output-format stream-json --verbose --no-session-persistence
+claude -p --input-format stream-json --output-format stream-json --verbose --no-session-persistence --setting-sources project,local
 ```
+
+Run it with an empty folder as the working directory (for example, one inside the app's caches folder), so there are no project or local settings to load.
 
 ```json
 {"type":"control_request","request_id":"u1","request":{"subtype":"get_usage","skip_behaviors":true}}
@@ -58,7 +61,7 @@ Read stdout lines until the `control_response` with `request_id` `u1`, then clos
 - `utilization` is the percent used; `resets_at` is an ISO 8601 string with fractional seconds.
 - When `rate_limits_available` is false (API key or no subscription), hide Claude.
 - `--no-session-persistence` keeps checks out of the user's Claude history.
-- Each check starts Claude Code briefly, so the user's startup hooks run each time. `--bare` would skip them but also drops the subscription login, so it returns no limits.
+- `--setting-sources project,local` from an empty folder skips the user's settings, so their hooks don't run on every check. Verified 2026-11-28: 6 hooks ran by default and 0 with this flag, and limits still came back. `--bare` isn't an option: it also drops the subscription login, so no limits come back.
 - This request is internal to Claude Code, not a documented public interface. It's the request Claude Code's own usage meter uses (`skip_behaviors` exists "for callers that need only the plan rate limits, such as a usage meter"). Keep the parser in one small function with fixture tests.
 
 ### Codex: `account/rateLimits/read`
@@ -82,11 +85,17 @@ The useful part of the result:
 
 - Map Windows by `windowDurationMins` (300 → 5h, 10080 → 7d), not by `primary`/`secondary`.
 - `resetsAt` is Unix epoch seconds.
+- If the result has no `rateLimits` (it can come back empty right after startup), wait a second and ask once more before treating it as a failed check.
 - Stop the process after reading. Keeping it running to receive `account/rateLimits/updated` notifications is a possible later improvement.
 
 ### Finding the CLIs
 
-Apps launched from Finder don't get the shell's `PATH`. Look in the usual install locations (`/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`), then fall back to asking the user's login shell (`$SHELL -lc 'command -v claude'`). Allow an override in settings. On this Mac: `claude` is at `/opt/homebrew/bin/claude`, and `codex` is at `~/.local/bin/codex`.
+Apps launched from Finder don't get the shell's `PATH`. In order of precedence:
+1. A path the user set in settings.
+2. The usual install locations: `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`.
+3. The user's login shell: `$SHELL -lc 'command -v claude'`. Give up after 5 seconds, and use the last output line only if it's an absolute path.
+
+Accept a path only if it's an executable file. When running a CLI, set its `PATH` to its own folder plus the usual locations (and the login shell's `PATH` if it was looked up). That way an npm-installed CLI, which is a script starting `#!/usr/bin/env node`, can find `node`. On this Mac both CLIs are native arm64 programs: `claude` is at `/opt/homebrew/bin/claude`, and `codex` is at `~/.local/bin/codex`.
 
 ### Rejected alternatives
 
@@ -114,27 +123,26 @@ PotionsApp (MenuBarExtra)
     └── settings row              demo mode, launch at login, quit
 ```
 
-- **Timeouts:** give each check 15 seconds, then stop the process and keep the previous Reading.
+- **Process cleanup:** send the CLI's stderr to the null device, so it can never fill up and block the CLI. Read stdout line by line and match the reply by its request id. Give each check 15 seconds. Whether it succeeds, times out or is cancelled, close stdin, terminate the process if it's still running, and wait for it to exit, so no process is left behind. On failure, keep the previous Reading.
+- **One check per Tool:** a check that's already running for a Tool makes new requests for it wait for that result instead of starting another.
 - **Derived state is pure:** Level, Low, Refill and Stale come from a Reading plus the current time, through plain functions that take an injected clock, so they're easy to unit-test.
-- **Menu-bar risk to spike first:** `MenuBarExtra` labels don't animate like normal views. Render the two tiny Potions with `ImageRenderer` into a non-template `NSImage`, and update it when a Level changes. The flowing animation is for the popover.
+- **Menu-bar risk to spike first (in slice 1):** `MenuBarExtra` labels don't animate like normal views. Render the two tiny Potions with `ImageRenderer` into a non-template `NSImage`. Rebuild it whenever anything visible changes: Level, Low, Stale dimming, or a Tool being hidden. Check that the colours survive on light and dark menu bars. The flowing animation is for the popover only.
 
 ## Testing
 
-- Unit tests for both parsers, using synthetic fixture JSON in the test target (never copied from real responses).
-- Source tests inject a fake `ProcessRunner`. Tests never run the real `claude` or `codex`.
-- Unit tests for Level, Low, Refill, Stale and Tool hiding, with an injected clock.
-- SwiftUI previews and manual checks use Demo mode.
+- One test seam: the `ReadingStore`'s output to the UI. Tests drive it with a fake `ProcessRunner` (scripted CLI replies built from synthetic fixture JSON, never copied from real responses), a fake CLI locator and a controllable clock. They assert each Potion's Level, Low, Stale and refill time, and which Tools are hidden. Parsers and timing logic are covered through that seam, not tested directly.
+- Tests never run the real `claude` or `codex`.
+- The SwiftUI drawing isn't unit-tested. SwiftUI previews and manual checks use Demo mode.
 
 ## Build slices
 
-1. **Skeleton:** Xcode project, menu-bar app with the sandbox off, Demo mode feeding static Potions.
-2. **PotionView:** wave, bubbles, spring to a new Level, Low colours, Refill pour, Stale dimming.
-3. **Menu-bar label:** two tiny Potions rendered to an image.
-4. **Process plumbing:** `ProcessRunner`, `CLILocator`, the refresh timer and timeouts.
-5. **Codex source:** app-server handshake plus parser, with fixture tests.
-6. **Claude source:** `get_usage` request plus parser, with fixture tests.
-7. **Popover polish:** details text, Tool hiding, empty state and SetupView, launch-at-login toggle.
-8. **README:** requirements (both CLIs installed and signed in), what the app runs and stores.
+1. **Skeleton and menu-bar spike:** Xcode project, menu-bar app with the sandbox off, Demo mode feeding static Potions, and the two tiny Potions rendered to a coloured menu-bar image (checked on light and dark menu bars).
+2. **PotionView:** wave, bubbles, spring to a new Level, Low colours, Refill pour, Stale dimming. The animation runs only while the popover is open.
+3. **Process plumbing:** `ProcessRunner` with the cleanup rules, `CLILocator` with precedence and validation, the refresh timer, one check per Tool, the Demo mode pause, and the per-minute and on-wake display updates.
+4. **Codex source:** app-server handshake plus parser, with fixture tests.
+5. **Claude source:** `get_usage` request plus parser, with fixture tests.
+6. **Popover polish:** details text, Tool hiding, empty state and SetupView, CLI path override, launch-at-login toggle.
+7. **README:** requirements (both CLIs installed and signed in), what the app runs and stores.
 
 ## Open questions
 

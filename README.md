@@ -19,7 +19,7 @@ Every few minutes, Potions asks each CLI for your current limits:
 - **Claude:** it runs `claude` and asks it for plan usage, which is the same information `/usage` shows.
 - **Codex:** it runs `codex app-server` and calls its `account/rateLimits/read` method.
 
-These checks don't run a model or use any tokens. The numbers come from your accounts, so they include usage from other devices. Each Claude check starts Claude Code for a moment, so any startup hooks you've configured run each time.
+These checks don't run a model or use any tokens. The numbers come from your accounts, so they include usage from other devices. Claude checks skip your Claude Code settings, so your hooks don't run on every check.
 
 ## What is stored locally
 
