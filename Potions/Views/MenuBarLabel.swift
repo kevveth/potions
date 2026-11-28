@@ -15,6 +15,8 @@ struct MenuBarLabel: View {
 /// different.
 private struct MenuBarImage: View {
     let potions: [MenuBarPotion]
+    /// In points. As large as fits the shortest macOS menu bar with room to spare.
+    private let potionSize = CGSize(width: 16, height: 20)
 
     var body: some View {
         Image(nsImage: render())
@@ -35,7 +37,7 @@ private struct MenuBarImage: View {
         let content = HStack(spacing: 4) {
             if potions.isEmpty {
                 PotionView(level: 0, liquid: .clear, glass: glass, lineWidth: 1)
-                    .frame(width: 13, height: 17)
+                    .frame(width: potionSize.width, height: potionSize.height)
             }
             ForEach(potions, id: \.tool) { potion in
                 PotionView(
@@ -44,7 +46,7 @@ private struct MenuBarImage: View {
                     glass: glass,
                     lineWidth: 1
                 )
-                .frame(width: 13, height: 17)
+                .frame(width: potionSize.width, height: potionSize.height)
             }
         }
         // Room for the outline, which is drawn half outside the bottle.
