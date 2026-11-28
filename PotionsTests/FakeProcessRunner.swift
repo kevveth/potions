@@ -2,7 +2,8 @@ import Foundation
 @testable import Potions
 
 /// A ProcessRunner that starts nothing. It answers JSON-RPC requests, as
-/// `codex app-server` does, with scripted replies.
+/// `codex app-server` does, and control requests, as `claude` in stream-JSON mode
+/// does, with scripted replies.
 actor FakeProcessRunner: ProcessRunner {
     enum Behaviour {
         case answers
@@ -15,9 +16,12 @@ actor FakeProcessRunner: ProcessRunner {
     /// Every launch asked for, including ones that failed.
     private(set) var launches: [CLILaunch] = []
     private var behaviour: Behaviour
-    /// Reply bodies per method, used in order; the last one repeats. A body is a
-    /// JSON object such as `{"result":…}`, given the request's id when sent. Any
-    /// other text is sent as it is.
+    /// Every line the source sent, across launches.
+    private(set) var sent: [String] = []
+    /// Replies per JSON-RPC method or control request subtype, used in order; the
+    /// last one repeats. A reply is one or more lines. A JSON-RPC body such as
+    /// `{"result":…}` is given the request's id, and a `control_response` without a
+    /// `request_id` is given the request's. Any other line is sent as it is.
     private var replies: [String: [String]]
     private var holdsNextLaunch = false
     private var heldLaunch: CheckedContinuation<Void, Never>?
@@ -70,18 +74,42 @@ actor FakeProcessRunner: ProcessRunner {
 
     /// The reply lines for one line the source sent.
     fileprivate func answer(_ line: String) -> [String] {
-        guard let request = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
-              let method = request["method"] as? String,
-              let id = request["id"],
-              let queue = replies[method], let body = queue.first
-        else { return [] }
-        if queue.count > 1 { replies[method] = Array(queue.dropFirst()) }
+        sent.append(line)
+        guard let request = Self.object(line) else { return [] }
+        let key: String, id: Any
+        if let method = request["method"] as? String, let requestID = request["id"] {
+            (key, id) = (method, requestID)
+        } else if request["type"] as? String == "control_request",
+                  let subtype = (request["request"] as? [String: Any])?["subtype"] as? String,
+                  let requestID = request["request_id"] {
+            (key, id) = (subtype, requestID)
+        } else {
+            return []
+        }
+        guard let queue = replies[key], let reply = queue.first else { return [] }
+        if queue.count > 1 { replies[key] = Array(queue.dropFirst()) }
 
-        guard var reply = try? JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any]
-        else { return [body] }
-        reply["id"] = id
-        let data = try! JSONSerialization.data(withJSONObject: reply)
-        return [String(decoding: data, as: UTF8.self)]
+        return reply.split(separator: "\n").map { line in
+            let line = String(line)
+            guard var body = Self.object(line) else { return line }
+            if body["type"] as? String == "control_response" {
+                guard var response = body["response"] as? [String: Any],
+                      response["request_id"] == nil
+                else { return line }
+                response["request_id"] = id
+                body["response"] = response
+            } else if body["type"] == nil {
+                body["id"] = id
+            } else {
+                return line
+            }
+            let data = try! JSONSerialization.data(withJSONObject: body)
+            return String(decoding: data, as: UTF8.self)
+        }
+    }
+
+    private static func object(_ line: String) -> [String: Any]? {
+        try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any]
     }
 }
 
@@ -138,4 +166,29 @@ enum CodexReply {
     static let empty = #"{"result":{}}"#
 
     static let notSignedIn = #"{"error":{"code":-32600,"message":"codex account authentication required to read rate limits"}}"#
+}
+
+/// Synthetic lines from `claude` in stream-JSON mode. Made up, never copied from
+/// real ones. A `control_response` here has no `request_id`: the fake runner adds
+/// the request's.
+enum ClaudeReply {
+    /// One rate-limit Window. `resetsAt` is ISO 8601.
+    struct Limit {
+        var utilization: Double
+        var resetsAt: String
+
+        var json: String {
+            #"{"utilization":\#(utilization),"resets_at":"\#(resetsAt)"}"#
+        }
+    }
+
+    static func success(_ response: String) -> String {
+        #"{"type":"control_response","response":{"subtype":"success","response":\#(response)}}"#
+    }
+
+    static func usage(fiveHour: Limit?, sevenDay: Limit?) -> String {
+        let fiveHour = fiveHour?.json ?? "null"
+        let sevenDay = sevenDay?.json ?? "null"
+        return success(#"{"subscription_type":"pro","rate_limits_available":true,"rate_limits":{"five_hour":\#(fiveHour),"seven_day":\#(sevenDay)}}"#)
+    }
 }
