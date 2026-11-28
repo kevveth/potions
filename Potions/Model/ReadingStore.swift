@@ -29,6 +29,8 @@ final class ReadingStore {
     /// The CLI paths the user set in settings, which the live sources' locators read.
     private let cliPaths: any CLIPathOverrides
     private let clock: () -> Date
+    private let calendar: Calendar
+    private let locale: Locale
     /// The check running for each Tool. A new request for that Tool waits for it
     /// instead of starting another.
     @ObservationIgnored private var runningChecks: [Tool: Task<Void, Never>] = [:]
@@ -40,11 +42,15 @@ final class ReadingStore {
     init(
         isDemoMode: Bool,
         clock: @escaping () -> Date = { Date() },
+        calendar: Calendar = .current,
+        locale: Locale = .current,
         liveSources: [any LiveReadingSource] = [],
         cliPaths: any CLIPathOverrides = SavedCLIPaths()
     ) {
         self.isDemoMode = isDemoMode
         self.clock = clock
+        self.calendar = calendar
+        self.locale = locale
         self.liveSources = liveSources
         self.cliPaths = cliPaths
         demoSource = DemoReadingSource(startedAt: clock())
@@ -152,7 +158,7 @@ final class ReadingStore {
 
     /// Recomputes the display model for the current time.
     func updateDisplay() {
-        displayModel = DisplayModel(readings: readings, now: clock())
+        displayModel = DisplayModel(readings: readings, now: clock(), calendar: calendar, locale: locale)
     }
 
     /// Ticks every 2 seconds until the app quits. Call once, at launch.

@@ -23,8 +23,6 @@ struct Level: Equatable, Sendable {
 /// A Refill that is still ahead.
 struct UpcomingRefill: Equatable, Sendable {
     var at: Date
-    /// Seconds from the display's time to `at`.
-    var timeLeft: TimeInterval
 }
 
 /// What the UI shows for one Potion.
@@ -35,6 +33,7 @@ struct PotionDisplay: Equatable, Sendable {
     /// Nil once the Window's reset time has passed: the Potion has refilled, and
     /// the next reset time is unknown until a new Reading arrives.
     var nextRefill: UpcomingRefill?
+    var refillText: String
     /// Seconds from when the Reading was taken to the display's time.
     var readingAge: TimeInterval
 
@@ -43,12 +42,6 @@ struct PotionDisplay: Equatable, Sendable {
 
     /// The Reading may no longer match the Tool's real usage.
     var isStale: Bool { readingAge > Self.staleAge }
-
-    var refillText: String {
-        guard let nextRefill else { return "refilled" }
-        // Rounded up to whole minutes, so it never reads "0m" while time remains.
-        return "refills in \(durationText(minutes: Int((nextRefill.timeLeft / 60).rounded(.up))))"
-    }
 
     /// Such as "as of 40m ago", only when Stale.
     var staleText: String? {
@@ -66,24 +59,43 @@ struct PotionDisplay: Equatable, Sendable {
 }
 
 extension PotionDisplay {
-    init(tool: Tool, window: Window, windowReading: WindowReading, takenAt: Date, now: Date) {
+    init(
+        tool: Tool, window: Window, windowReading: WindowReading, takenAt: Date, now: Date,
+        calendar: Calendar, locale: Locale
+    ) {
         self.tool = tool
         self.window = window
         readingAge = now.timeIntervalSince(takenAt)
         if now < windowReading.resetsAt {
             level = Level(percent: 100 - windowReading.percentUsed)
-            nextRefill = UpcomingRefill(
-                at: windowReading.resetsAt,
-                timeLeft: windowReading.resetsAt.timeIntervalSince(now)
+            nextRefill = UpcomingRefill(at: windowReading.resetsAt)
+            refillText = Self.upcomingRefillText(
+                at: windowReading.resetsAt, now: now, calendar: calendar, locale: locale
             )
         } else {
             level = .full
+            refillText = "refilled"
         }
+    }
+
+    private static func upcomingRefillText(
+        at date: Date, now: Date, calendar: Calendar, locale: Locale
+    ) -> String {
+        let seconds = date.timeIntervalSinceReferenceDate
+        let minute = Date(timeIntervalSinceReferenceDate: floor((seconds + 30) / 60) * 60)
+        let template = calendar.isDate(minute, inSameDayAs: now) ? "jmm" : "EEEjmm"
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.dateFormat = DateFormatter.dateFormat(fromTemplate: template, options: 0, locale: locale)
+        let time = formatter.string(from: minute).replacingOccurrences(of: "\u{202F}", with: " ")
+        return "refills \(time)"
     }
 }
 
 /// What the menu bar shows for one tiny 5h Potion. It holds only what is drawn
-/// there, so a change elsewhere, such as the refill countdown, leaves it equal,
+/// there, so a change elsewhere, such as the Refill text, leaves it equal,
 /// while a Refill or a Potion turning Stale changes it.
 struct MenuBarPotion: Equatable, Sendable {
     var tool: Tool
@@ -114,15 +126,18 @@ struct DisplayModel: Equatable, Sendable {
 }
 
 extension DisplayModel {
-    /// Pure: the same Readings and time always give the same result.
-    init(readings: [Tool: Reading], now: Date) {
+    /// Pure given the Readings, time, calendar and locale.
+    init(
+        readings: [Tool: Reading], now: Date,
+        calendar: Calendar = .current, locale: Locale = .current
+    ) {
         for tool in Tool.allCases {
             guard let reading = readings[tool] else { continue }
             for window in Window.allCases {
                 guard let windowReading = reading.windows[window] else { continue }
                 potions.append(PotionDisplay(
                     tool: tool, window: window, windowReading: windowReading,
-                    takenAt: reading.takenAt, now: now
+                    takenAt: reading.takenAt, now: now, calendar: calendar, locale: locale
                 ))
             }
         }
