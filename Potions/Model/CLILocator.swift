@@ -20,6 +20,11 @@ struct LocatedCLI: Equatable, Sendable {
 protocol CLILocating: Sendable {
     /// The CLI called `name`, such as "claude" or "codex", or nil if it isn't found.
     func locate(_ name: String) async -> LocatedCLI?
+    /// The path the user set in settings for the CLI called `name`, if any.
+    func cliPath(for name: String) -> String?
+    /// Saves a path for the CLI called `name`, or clears it with nil. Returns false,
+    /// saving nothing, if the path isn't an executable file.
+    func setCLIPath(_ path: String?, for name: String) -> Bool
 }
 
 /// The CLI paths the user set in settings, by CLI name.
@@ -85,6 +90,16 @@ struct CLILocator: CLILocating {
         URL(filePath: "/usr/local/bin"),
         FileManager.default.homeDirectoryForCurrentUser.appending(path: ".local/bin"),
     ]
+
+    func cliPath(for name: String) -> String? {
+        overrides.path(for: name)
+    }
+
+    func setCLIPath(_ path: String?, for name: String) -> Bool {
+        if let path, !Self.isExecutableFile(URL(filePath: path)) { return false }
+        overrides.setPath(path, for: name)
+        return true
+    }
 
     func locate(_ name: String) async -> LocatedCLI? {
         if let path = overrides.path(for: name), Self.isExecutableFile(URL(filePath: path)) {

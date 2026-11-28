@@ -11,7 +11,6 @@ struct CodexReadingSource: LiveReadingSource {
 
     func check() async -> CheckResult {
         await run(
-            locator: locator, runner: runner,
             arguments: ["-s", "read-only", "-a", "never", "app-server"],
             // Any folder that isn't a project, so no project settings apply.
             workingDirectory: FileManager.default.temporaryDirectory

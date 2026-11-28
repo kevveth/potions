@@ -25,7 +25,7 @@ struct FindingCLIsTests {
         )
         return ReadingStore(isDemoMode: false, clock: { clock.now }, liveSources: [
             CodexReadingSource(locator: locator, runner: runner, pause: { _ in }),
-        ], cliPaths: paths)
+        ])
     }
 
     /// Codex answering at once, with 40% of its 5h Window used.
@@ -205,6 +205,22 @@ struct FindingCLIsTests {
     }
 
     // MARK: - Settings
+
+    @Test func theLocatorOwnsThePathSetInSettings() async throws {
+        let locator = CLILocator(overrides: InMemoryCLIPaths(), folders: [usualFolder])
+        let notRunnable = disk.file("notRunnable/codex")
+        let chosen = disk.executable("chosen/codex")
+
+        #expect(!locator.setCLIPath(notRunnable.path, for: "codex"))
+        #expect(locator.cliPath(for: "codex") == nil)
+
+        #expect(locator.setCLIPath(chosen.path, for: "codex"))
+        #expect(locator.cliPath(for: "codex") == chosen.path)
+        #expect(await locator.locate("codex")?.executable == chosen)
+
+        #expect(locator.setCLIPath(nil, for: "codex"))
+        #expect(locator.cliPath(for: "codex") == nil)
+    }
 
     @Test func aPathSetFromSettingsIsUsedForTheNextCheck() async throws {
         disk.executable("usual/codex")
