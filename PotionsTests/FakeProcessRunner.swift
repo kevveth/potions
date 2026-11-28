@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 @testable import Potions
 
 /// A ProcessRunner that starts nothing. It answers JSON-RPC requests, as
@@ -49,9 +50,7 @@ actor FakeProcessRunner: ProcessRunner {
 
     /// Waits until at least `count` launches have been asked for.
     func waitForLaunches(_ count: Int) async {
-        while launches.count < count {
-            await Task.yield()
-        }
+        await waitUntil { launches.count >= count }
     }
 
     func run<Result: Sendable>(

@@ -176,11 +176,6 @@ struct LiveCodexTests {
 
     // MARK: - When checks run
 
-    /// Lets tasks already started on the main actor run up to their next wait.
-    func letOtherTasksRun() async {
-        for _ in 0..<10 { await Task.yield() }
-    }
-
     @Test func overlappingTimerAndPopoverRefreshesStartOnlyOneCheck() async throws {
         let runner = codex(fiveHourUsed: 40)
         await runner.holdNextLaunch()
@@ -259,9 +254,7 @@ struct LiveCodexTests {
         store.isDemoMode = true
         store.isDemoMode = false
         // The new check answers first, with the first reply: 10% used.
-        while store.displayModel.potion(.codex, .fiveHour) == nil {
-            await Task.yield()
-        }
+        await waitUntil { store.displayModel.potion(.codex, .fiveHour) != nil }
         await runner.releaseHeldLaunch()
         await slowCheck.value
 
