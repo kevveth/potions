@@ -82,15 +82,15 @@ struct LiveClaudeTests {
 
     @Test func resetTimesWithFractionalSecondsAreRead() async throws {
         let runner = FakeProcessRunner(replies: ["get_usage": [ClaudeReply.usage(
-            fiveHour: .init(utilization: 60, resetsAt: "1970-01-12T14:46:40.294580+00:00"),
-            sevenDay: .init(utilization: 36, resetsAt: "1970-01-14T21:20:00.500Z")
+            fiveHour: .init(utilization: 25, resetsAt: "1970-01-12T14:46:40.123456+00:00"),
+            sevenDay: .init(utilization: 10, resetsAt: "1970-01-14T21:20:00.500Z")
         )]])
         let store = makeStore(runner)
 
         await store.refresh()
 
         let fiveHour = try #require(store.displayModel.potion(.claude, .fiveHour)?.nextRefill)
-        #expect(abs(fiveHour.at.timeIntervalSince(clock.now) - 3600.2946) < 0.001)
+        #expect(abs(fiveHour.at.timeIntervalSince(clock.now) - 3600.1235) < 0.001)
         let sevenDay = try #require(store.displayModel.potion(.claude, .sevenDay)?.nextRefill)
         #expect(abs(sevenDay.at.timeIntervalSince(clock.now) - 200_000.5) < 0.001)
     }

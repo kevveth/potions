@@ -54,8 +54,8 @@ Read stdout lines until the `control_response` with `request_id` `u1`, then clos
   "subscription_type": "pro",
   "rate_limits_available": true,
   "rate_limits": {
-    "five_hour": { "utilization": 60, "resets_at": "2026-11-27T15:00:00.294580+00:00" },
-    "seven_day": { "utilization": 36, "resets_at": "2026-12-01T03:00:00.294601+00:00" }
+    "five_hour": { "utilization": 25, "resets_at": "2030-01-01T05:00:00.123456+00:00" },
+    "seven_day": { "utilization": 10, "resets_at": "2030-01-04T17:00:00.654321+00:00" }
   }
 }
 ```
@@ -65,7 +65,7 @@ Read stdout lines until the `control_response` with `request_id` `u1`, then clos
 - The `request_id` comes back inside `response`. An error reply (`response.subtype` `"error"`), or an error `result` message, that mentions "Not logged in" or `/login` also hides Claude; any other error keeps the previous Reading.
 - A Window that is missing, null, or has a null `utilization` or `resets_at` gets no Potion.
 - `--no-session-persistence` keeps checks out of the user's Claude history.
-- `--setting-sources project,local` from an empty folder skips the user's settings, so their hooks don't run on every check. Verified 2026-11-28: 6 hooks ran by default and 0 with this flag, and limits still came back. `--bare` isn't an option: it also drops the subscription login, so no limits come back.
+- `--setting-sources project,local` from an empty folder skips the user's settings, so their hooks don't run on every check. Verified 2026-11-28: the user's hooks ran by default and none ran with this flag, and limits still came back. `--bare` isn't an option: it also drops the subscription login, so no limits come back.
 - This request is internal to Claude Code, not a documented public interface. It's the request Claude Code's own usage meter uses (`skip_behaviors` exists "for callers that need only the plan rate limits, such as a usage meter"). Keep the parser in one small function with fixture tests.
 
 ### Codex: `account/rateLimits/read`
@@ -81,8 +81,8 @@ The useful part of the result:
 ```json
 "rateLimits": {
   "limitId": "codex",
-  "primary":   { "usedPercent": 82, "windowDurationMins": 300,   "resetsAt": 1795831480 },
-  "secondary": { "usedPercent": 36, "windowDurationMins": 10080, "resetsAt": 1796291006 },
+  "primary":   { "usedPercent": 25, "windowDurationMins": 300,   "resetsAt": 1893474000 },
+  "secondary": { "usedPercent": 10, "windowDurationMins": 10080, "resetsAt": 1893776400 },
   "planType": "…"
 }
 ```
@@ -99,7 +99,7 @@ Apps launched from Finder don't get the shell's `PATH`. In order of precedence:
 2. The usual install locations: `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`.
 3. The user's login shell: `$SHELL -lc 'command -v claude'`. Give up after 5 seconds, and use the last output line only if it's an absolute path.
 
-Accept a path only if it's an executable file. When running a CLI, set its `PATH` to its own folder plus the usual locations (and the login shell's `PATH` if it was looked up). That way an npm-installed CLI, which is a script starting `#!/usr/bin/env node`, can find `node`. On this Mac both CLIs are native arm64 programs: `claude` is at `/opt/homebrew/bin/claude`, and `codex` is at `~/.local/bin/codex`.
+Accept a path only if it's an executable file. When running a CLI, set its `PATH` to its own folder plus the usual locations (and the login shell's `PATH` if it was looked up). That way an npm-installed CLI, which is a script starting `#!/usr/bin/env node`, can find `node`.
 
 ### Rejected alternatives
 

@@ -108,7 +108,7 @@ private struct Usage: Decodable {
         }
 
         /// ISO 8601, with or without fractional seconds, such as
-        /// "2026-11-27T15:00:00.294580+00:00".
+        /// "2030-01-01T05:00:00.123456+00:00".
         private static func date(_ text: String) -> Date? {
             let formatter = ISO8601DateFormatter()
             formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
