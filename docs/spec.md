@@ -27,7 +27,7 @@ Status: design agreed 2026-11-27; data sources revised 2026-11-28. Demo mode (#2
 | Launch at login | A checkmarked item in the settings menu (`SMAppService.mainApp`), off until the user turns it on. The toggle shows `SMAppService.mainApp.status` each time, rather than a saved copy, so it stays right when the user changes it in System Settings. Registration errors and "needs approval" are shown as a line in the menu under it. |
 | Sandbox | Off. The app runs the user's own `claude` and `codex` CLIs, which need the user's logins and their own folders; a sandboxed app can't do that. |
 | Privacy | The app makes no network requests and handles no credentials itself. It only runs the two CLIs, which contact their own services with their own logins. |
-| Sharing | Planned for later, as a notarized download (needs an Apple Developer account). Not the Mac App Store. |
+| Sharing | Free and open source under the MIT License, on GitHub. For now people build it from source with Xcode. A notarized download comes later (needs an Apple Developer account). Not the Mac App Store. |
 
 ## Data sources
 
