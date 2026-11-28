@@ -97,7 +97,8 @@ final class ReadingStore {
 
     /// Saves a CLI path for the Tool, or clears it with nil, then checks the Tool
     /// again, discarding any check still running under the old path. Returns false,
-    /// saving nothing, if the path isn't an executable file.
+    /// saving nothing, if the path isn't an executable file or the Tool has no live
+    /// source to check it.
     func setCLIPath(_ path: String?, for tool: Tool) -> Bool {
         guard let source = liveSources.first(where: { $0.tool == tool }) else { return false }
         let saved = withMutation(keyPath: \.liveSources) {

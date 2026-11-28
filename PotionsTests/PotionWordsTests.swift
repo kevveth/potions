@@ -37,6 +37,7 @@ struct PotionWordsTests {
 
         let potion = try #require(store.displayModel.potion(.claude, .fiveHour))
 
+        #expect(potion.headline == "5h  42%")
         #expect(potion.spokenLabel == "Claude 5h")
         #expect(potion.spokenValue == "42%, refills 3:40 PM")
     }

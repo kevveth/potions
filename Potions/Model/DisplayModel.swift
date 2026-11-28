@@ -48,6 +48,9 @@ struct PotionDisplay: Equatable, Sendable {
         return "as of \(durationText(minutes: Int(readingAge / 60))) ago"
     }
 
+    /// The popover's first line for the Potion, such as "5h  42%".
+    var headline: String { "\(window.shortName)  \(level.text)" }
+
     /// What VoiceOver calls the Potion, such as "Claude 5h".
     var spokenLabel: String { "\(tool.name) \(window.shortName)" }
 
