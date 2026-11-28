@@ -34,7 +34,9 @@ scripts/render-views.sh
 - The `claude` CLI (Claude Code), signed in with a Claude Pro, Max or Ultra plan, for the Claude Potions.
 - The `codex` CLI, signed in with ChatGPT, for the Codex Potions.
 
-You can have just one of the two. The other Tool's Potions are hidden.
+You can have just one of the two. The other Tool's Potions are hidden. With neither, the popover shows setup steps and the menu bar one empty Potion outline.
+
+The popover has a Launch at login switch, off until you turn it on. It reads the system's setting each time the popover opens, so it follows System Settings > General > Login Items.
 
 ## How it gets your usage
 

@@ -98,6 +98,10 @@ struct DisplayModel: Equatable, Sendable {
     /// Reading has no Windows.
     var hiddenTools: Set<Tool> = Set(Tool.allCases)
 
+    /// No Tool has Potions to show, so the popover shows the setup steps and the
+    /// menu bar one empty outline. Demo mode always has Potions.
+    var showsSetup: Bool { potions.isEmpty }
+
     var menuBarPotions: [MenuBarPotion] {
         potions
             .filter { $0.window == .fiveHour }

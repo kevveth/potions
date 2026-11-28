@@ -9,14 +9,12 @@ struct PopoverView: View {
     /// The wave and bubbles move only while this is true, so the app doesn't
     /// redraw anything in the background.
     @State private var isOpen = false
+    @State private var launchAtLogin = LaunchAtLogin()
 
     var body: some View {
         VStack(spacing: 16) {
-            if store.displayModel.potions.isEmpty {
-                Text("No Readings yet. Turn on Demo mode to see the Potions.")
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+            if store.displayModel.showsSetup {
+                SetupView()
             } else {
                 HStack(alignment: .top, spacing: 24) {
                     ForEach(Tool.allCases, id: \.self) { tool in
@@ -43,6 +41,8 @@ struct PopoverView: View {
                 CLIPathsView(store: store).padding(.top, 6)
             }
 
+            LaunchAtLoginView(model: launchAtLogin)
+
             HStack {
                 Toggle("Demo mode", isOn: $store.isDemoMode)
                     .toggleStyle(.switch)
@@ -63,6 +63,7 @@ struct PopoverView: View {
         // The popover's window becomes key each time it opens. (`onAppear` can run
         // only the first time.)
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            launchAtLogin.refresh()
             Task { await store.popoverOpened() }
         }
     }
