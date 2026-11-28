@@ -16,7 +16,7 @@ xcodebuild -project Potions.xcodeproj -scheme Potions -destination 'platform=mac
 open build/Build/Products/Debug/Potions.app
 ```
 
-The app has no Dock icon: look for two small potions in the menu bar, and quit from there. To run the tests:
+The app has no Dock icon: look for two small Potions in the menu bar, and quit from there. To run the tests:
 
 ```bash
 xcodebuild -project Potions.xcodeproj -scheme Potions -destination 'platform=macOS' -derivedDataPath build test
@@ -25,10 +25,10 @@ xcodebuild -project Potions.xcodeproj -scheme Potions -destination 'platform=mac
 ## Requirements
 
 - macOS 14 Sonoma or later.
-- The `claude` CLI (Claude Code), signed in with a Claude Pro, Max or Ultra plan, for the Claude potions.
-- The `codex` CLI, signed in with ChatGPT, for the Codex potions.
+- The `claude` CLI (Claude Code), signed in with a Claude Pro, Max or Ultra plan, for the Claude Potions.
+- The `codex` CLI, signed in with ChatGPT, for the Codex Potions.
 
-You can have just one of the two. The other Tool's potions are hidden.
+You can have just one of the two. The other Tool's Potions are hidden.
 
 ## How it gets your usage
 

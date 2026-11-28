@@ -56,8 +56,8 @@ extension PotionDisplay {
     }
 }
 
-/// What the menu bar shows for one tiny 5h Potion: only what is visible there,
-/// so the menu-bar image is rebuilt only when it would look different.
+/// What the menu bar shows for one tiny 5h Potion. It holds only what is drawn
+/// there, so a change elsewhere, such as the refill countdown, leaves it equal.
 struct MenuBarPotion: Equatable, Sendable {
     var tool: Tool
     var level: Level

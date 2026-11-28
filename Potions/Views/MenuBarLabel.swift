@@ -11,8 +11,8 @@ struct MenuBarLabel: View {
 
 /// A menu-bar label only shows simple content such as an image, and template images
 /// lose their colour. So the Potions are drawn into a non-template image. SwiftUI
-/// runs `body` again only when `potions` changes, which is when it would look
-/// different.
+/// can skip running `body` while `potions` is unchanged, but doesn't promise to.
+/// In Demo mode the Levels change on every tick anyway.
 private struct MenuBarImage: View {
     let potions: [MenuBarPotion]
     /// In points. As large as fits the shortest macOS menu bar with room to spare.
