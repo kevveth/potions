@@ -18,14 +18,18 @@ if grep -rn 'Task\.yield()' PotionsTests --exclude=Waiting.swift; then
     exit 1
 fi
 
+# The full log goes to build/test.log. Only failures and the result are printed.
 mkdir -p build
-{
-    xcodebuild -project Potions.xcodeproj -scheme Potions -destination 'platform=macOS' \
-        -derivedDataPath build test 2>&1
-    echo $? > build/test-status
-} | tee build/test.log
-status=$(cat build/test-status)
-[ "$status" -eq 0 ] || exit "$status"
+status=0
+xcodebuild -project Potions.xcodeproj -scheme Potions -destination 'platform=macOS' \
+    -derivedDataPath build test > build/test.log 2>&1 || status=$?
+if [ "$status" -ne 0 ]; then
+    # The test host and xcodebuild log harmless linkd and simulator errors.
+    grep -E 'error:|✘|\*\* (BUILD|TEST) FAILED \*\*' build/test.log \
+        | grep -v -e 'com.apple.linkd' -e 'iOSSimulator' >&2 || true
+    echo "error: xcodebuild exited $status (full log: build/test.log)" >&2
+    exit "$status"
+fi
 
 # The suite takes about a second. A much slower run means a test is spinning or
 # really sleeping, which the fakes are there to prevent.
@@ -39,3 +43,4 @@ if awk -v s="$seconds" -v limit="$limit" 'BEGIN { exit !(s > limit) }'; then
     echo "error: the tests took ${seconds}s, over the ${limit}s limit" >&2
     exit 1
 fi
+grep 'Test run with' build/test.log | tail -1
