@@ -31,7 +31,9 @@ enum Window: CaseIterable, Sendable {
 struct WindowReading: Equatable, Sendable {
     /// 0 (nothing used) to 100 (limit reached).
     var percentUsed: Double
-    var resetsAt: Date
+    /// Nil while no Window is running: nothing has been used since the last one
+    /// ended, so it is full and its reset time is not set yet.
+    var resetsAt: Date?
 }
 
 /// One observation of a Tool's Windows, taken at a known moment.
