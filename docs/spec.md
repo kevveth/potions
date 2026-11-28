@@ -133,7 +133,9 @@ PotionsApp (MenuBarExtra)
 
 - One test seam: the `ReadingStore`'s output to the UI. Tests drive it with a fake `ProcessRunner` (scripted CLI replies built from synthetic fixture JSON, never copied from real responses), a fake CLI locator and a controllable clock. They assert each Potion's Level, Low, Stale and refill time, and which Tools are hidden. Parsers and timing logic are covered through that seam, not tested directly.
 - Tests never run the real `claude` or `codex`.
-- The SwiftUI drawing isn't unit-tested. SwiftUI previews and manual checks use Demo mode.
+- The SwiftUI drawing isn't unit-tested. SwiftUI previews and manual checks use Demo mode. `scripts/render-views.sh` draws the popover and menu-bar image to PNGs in light and dark, for checking without the menu bar.
+- The menu bar's shade follows the wallpaper, not System Settings > Appearance. To check a light menu bar, use a light wallpaper.
+- Ask the owner about one manual check at a time, one setting per question, and record in the PR what they say they saw.
 
 ## Build slices
 

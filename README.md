@@ -22,6 +22,12 @@ The app has no Dock icon: look for two small Potions in the menu bar, and quit f
 xcodebuild -project Potions.xcodeproj -scheme Potions -destination 'platform=macOS' -derivedDataPath build test
 ```
 
+To check the views without the menu bar, draw them to PNGs in light and dark (written to `build/renders`):
+
+```bash
+scripts/render-views.sh
+```
+
 ## Requirements
 
 - macOS 14 Sonoma or later.
