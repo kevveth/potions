@@ -10,7 +10,7 @@ struct CodexReadingSource: LiveReadingSource {
     var pause: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
 
     func check() async -> CheckResult {
-        guard let codex = locator.locate("codex") else { return .toolUnavailable }
+        guard let codex = await locator.locate("codex") else { return .toolUnavailable }
         let launch = CLILaunch(
             executable: codex.executable,
             arguments: ["-s", "read-only", "-a", "never", "app-server"],

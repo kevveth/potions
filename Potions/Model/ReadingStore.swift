@@ -28,6 +28,8 @@ final class ReadingStore {
     private var readings: [Tool: Reading] = [:]
     private var demoSource: DemoReadingSource
     private let liveSources: [any LiveReadingSource]
+    /// The CLI paths the user set in settings, which the live sources' locators read.
+    private let cliPaths: any CLIPathOverrides
     private let clock: () -> Date
     /// The check running for each Tool. A new request for that Tool waits for it
     /// instead of starting another.
@@ -40,11 +42,13 @@ final class ReadingStore {
     init(
         isDemoMode: Bool,
         clock: @escaping () -> Date = { Date() },
-        liveSources: [any LiveReadingSource] = []
+        liveSources: [any LiveReadingSource] = [],
+        cliPaths: any CLIPathOverrides = SavedCLIPaths()
     ) {
         self.isDemoMode = isDemoMode
         self.clock = clock
         self.liveSources = liveSources
+        self.cliPaths = cliPaths
         demoSource = DemoReadingSource(startedAt: clock())
         tick()
     }

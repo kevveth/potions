@@ -107,7 +107,7 @@ private actor FakeSession: CLISession {
 struct FakeCLILocator: CLILocating {
     var finds = true
 
-    func locate(_ name: String) -> LocatedCLI? {
+    func locate(_ name: String) async -> LocatedCLI? {
         guard finds else { return nil }
         return LocatedCLI(executable: URL(filePath: "/fake/bin/\(name)"), path: "/fake/bin")
     }

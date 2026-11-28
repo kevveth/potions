@@ -16,7 +16,7 @@ struct PotionsApp: App {
     /// None while the app is only hosting the tests, which must never run a real CLI.
     private static var liveSources: [any LiveReadingSource] {
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { return [] }
-        return [CodexReadingSource(locator: CLILocator(), runner: SystemProcessRunner())]
+        return [CodexReadingSource(locator: CLILocator(overrides: SavedCLIPaths()), runner: SystemProcessRunner())]
     }
 
     var body: some Scene {
