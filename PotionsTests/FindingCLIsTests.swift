@@ -262,9 +262,7 @@ struct FindingCLIsTests {
 
         #expect(store.setCLIPath(new.path, for: .codex))
         // A check under the new path starts at once.
-        while store.displayModel.potion(.codex, .fiveHour) == nil {
-            await Task.yield()
-        }
+        await waitUntil { store.displayModel.potion(.codex, .fiveHour) != nil }
         await runner.releaseHeldLaunch()
         await slowCheck.value
 

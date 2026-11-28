@@ -311,9 +311,7 @@ struct LiveClaudeTests {
         let store = makeStore(claude: claudeRunner, codex: codex(fiveHourUsed: 70))
 
         let refreshing = Task { await store.refresh() }
-        while store.displayModel.potion(.codex, .fiveHour) == nil {
-            await Task.yield()
-        }
+        await waitUntil { store.displayModel.potion(.codex, .fiveHour) != nil }
         #expect(store.displayModel.potion(.claude, .fiveHour) == nil)
         await claudeRunner.releaseHeldLaunch()
         await refreshing.value

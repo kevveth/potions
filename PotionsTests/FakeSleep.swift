@@ -38,12 +38,9 @@ actor FakeSleep {
     }
 
     /// Waits until exactly these sleeps are waiting, in any order.
-    func waitForPending(_ durations: [Duration]) async {
-        // Gives up after 10 real seconds, so a wrong expectation fails instead of hanging.
-        let deadline = ContinuousClock.now + .seconds(10)
-        while pendingDurations != durations.sorted(), ContinuousClock.now < deadline {
-            await Task.yield()
-        }
-        #expect(pendingDurations == durations.sorted())
+    func waitForPending(
+        _ durations: [Duration], sourceLocation: SourceLocation = #_sourceLocation
+    ) async {
+        await waitUntil(sourceLocation: sourceLocation) { pendingDurations == durations.sorted() }
     }
 }

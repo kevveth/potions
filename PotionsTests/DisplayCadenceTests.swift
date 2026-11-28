@@ -69,7 +69,7 @@ struct DisplayCadenceTests {
         let store = makeStore()
         store.isDemoMode = true
         store.isDemoMode = false
-        for _ in 0..<100 { await Task.yield() }
+        await letOtherTasksRun()
 
         await sleeps.waitForPending([])
     }
