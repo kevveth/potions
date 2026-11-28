@@ -55,7 +55,8 @@ struct ClaudeReadingSource: LiveReadingSource {
             guard let usage = response.response else { return .failed }
             if usage.rate_limits_available == false { return .toolUnavailable }
             let windows = usage.rate_limits?.windows ?? [:]
-            return windows.isEmpty ? .failed : .windows(windows)
+            // At least one running Window, or the reply says nothing useful.
+            return windows.values.contains { $0.resetsAt != nil } ? .windows(windows) : .failed
         case "result" where message.is_error == true:
             // Claude gave up before answering, for example with no login.
             return isNotSignedIn(message.result) ? .toolUnavailable : .failed
@@ -93,18 +94,31 @@ private struct Usage: Decodable {
     var rate_limits: RateLimits?
 
     struct RateLimits: Decodable {
-        var five_hour: Limit?
-        var seven_day: Limit?
+        /// Only the Windows the reply names. Claude names a Window but sends it null,
+        /// or without its numbers, while none is running.
+        var windows: [Window: WindowReading] = [:]
 
-        var windows: [Window: WindowReading] {
-            var windows: [Window: WindowReading] = [:]
-            for (window, limit) in [(Window.fiveHour, five_hour), (.sevenDay, seven_day)] {
-                guard let utilization = limit?.utilization,
-                      let resetsAt = limit?.resets_at.flatMap(Self.date)
-                else { continue }
+        private enum CodingKeys: String, CodingKey {
+            case five_hour, seven_day
+        }
+
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            for (window, key) in [(Window.fiveHour, CodingKeys.five_hour), (.sevenDay, .seven_day)] {
+                guard container.contains(key) else { continue }
+                let limit = try container.decodeIfPresent(Limit.self, forKey: key)
+                guard let text = limit?.resets_at else {
+                    windows[window] = WindowReading(percentUsed: 0, resetsAt: nil)
+                    continue
+                }
+                // A reset time that can't be read makes the whole reply unrecognised.
+                guard let resetsAt = Self.date(text), let utilization = limit?.utilization else {
+                    throw DecodingError.dataCorruptedError(
+                        forKey: key, in: container, debugDescription: "unreadable Window"
+                    )
+                }
                 windows[window] = WindowReading(percentUsed: utilization, resetsAt: resetsAt)
             }
-            return windows
         }
 
         /// ISO 8601, with or without fractional seconds, such as

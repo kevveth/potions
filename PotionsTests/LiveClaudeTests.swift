@@ -95,15 +95,34 @@ struct LiveClaudeTests {
         #expect(abs(sevenDay.at.timeIntervalSince(clock.now) - 200_000.5) < 0.001)
     }
 
-    /// The 7d Window null, without its numbers, or left out.
+    /// Claude sends a null 5h Window, or one without its numbers, while none is
+    /// running: nothing has been used since the last one ended.
     @Test(arguments: [
-        #"{"five_hour":{"utilization":25,"resets_at":"1970-01-12T14:46:40+00:00"},"seven_day":null}"#,
-        #"{"five_hour":{"utilization":25,"resets_at":"1970-01-12T14:46:40+00:00"},"seven_day":{"utilization":null,"resets_at":null}}"#,
-        #"{"five_hour":{"utilization":25,"resets_at":"1970-01-12T14:46:40+00:00"}}"#,
+        #"{"five_hour":null,"seven_day":{"utilization":30,"resets_at":"1970-01-14T21:20:00+00:00"}}"#,
+        #"{"five_hour":{"utilization":null,"resets_at":null},"seven_day":{"utilization":30,"resets_at":"1970-01-14T21:20:00+00:00"}}"#,
+        #"{"five_hour":{"utilization":0,"resets_at":null},"seven_day":{"utilization":30,"resets_at":"1970-01-14T21:20:00+00:00"}}"#,
     ])
-    func aMissingWindowShowsOnlyTheOther(rateLimits: String) async throws {
+    func anIdleWindowShowsAFullPotion(rateLimits: String) async throws {
         let runner = FakeProcessRunner(replies: ["get_usage": [ClaudeReply.success(
             #"{"subscription_type":"max","rate_limits_available":true,"rate_limits":\#(rateLimits)}"#
+        )]])
+        let store = makeStore(runner)
+
+        await store.refresh()
+
+        let fiveHour = try #require(store.displayModel.potion(.claude, .fiveHour))
+        #expect(fiveHour.level == .full)
+        #expect(fiveHour.nextRefill == nil)
+        #expect(fiveHour.refillText == "full")
+        #expect(store.displayModel.menuBarPotions.first?.level == .full)
+        #expect(try #require(store.displayModel.potion(.claude, .sevenDay)).level.percent == 70)
+    }
+
+    /// A Window left out of the reply altogether may mean the reply's format
+    /// changed, so it gets no Potion rather than a guessed full one.
+    @Test func aWindowLeftOutShowsOnlyTheOther() async throws {
+        let runner = FakeProcessRunner(replies: ["get_usage": [ClaudeReply.success(
+            #"{"subscription_type":"max","rate_limits_available":true,"rate_limits":{"five_hour":{"utilization":25,"resets_at":"1970-01-12T14:46:40+00:00"}}}"#
         )]])
         let store = makeStore(runner)
 

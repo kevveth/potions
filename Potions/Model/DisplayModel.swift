@@ -33,8 +33,9 @@ struct PotionDisplay: Equatable, Sendable {
     var tool: Tool
     var window: Window
     var level: Level
-    /// Nil once the Window's reset time has passed: the Potion has refilled, and
-    /// the next reset time is unknown until a new Reading arrives.
+    /// Nil once the Window's reset time has passed, or while no Window is running:
+    /// the Potion is full, and the next reset time is unknown until the Tool is
+    /// used and a new Reading arrives.
     var nextRefill: UpcomingRefill?
     var refillText: String
     /// Seconds from when the Reading was taken to the display's time.
@@ -69,15 +70,16 @@ extension PotionDisplay {
         self.tool = tool
         self.window = window
         readingAge = now.timeIntervalSince(takenAt)
-        if now < windowReading.resetsAt {
+        if let resetsAt = windowReading.resetsAt, now < resetsAt {
             level = Level(percent: 100 - windowReading.percentUsed)
-            nextRefill = UpcomingRefill(at: windowReading.resetsAt)
+            nextRefill = UpcomingRefill(at: resetsAt)
             refillText = Self.upcomingRefillText(
-                at: windowReading.resetsAt, now: now, calendar: calendar, locale: locale
+                at: resetsAt, now: now, calendar: calendar, locale: locale
             )
         } else {
+            // Refilled, or no Window running: full until the Tool is used again.
             level = .full
-            refillText = "refilled"
+            refillText = "full"
         }
     }
 

@@ -94,7 +94,7 @@ struct ReadingStoreTests {
         #expect(potion.level == .full)
         #expect(!potion.level.isLow)
         #expect(potion.nextRefill == nil)
-        #expect(potion.refillText == "refilled")
+        #expect(potion.refillText == "full")
         // The other Window has not reset, so it keeps its Level.
         #expect(try #require(store.displayModel.potion(.claude, .sevenDay)).level.percent == 50)
     }
