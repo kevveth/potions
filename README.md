@@ -2,7 +2,25 @@
 
 A macOS menu-bar app that shows how much of your Claude and Codex usage limits is left, as animated potion bottles. See [docs/spec.md](docs/spec.md) for the design and [GLOSSARY.md](GLOSSARY.md) for the terms.
 
-Status: designed, not built yet.
+Status: early. The app runs in Demo mode only, showing made-up Readings; it doesn't read your real usage yet.
+
+## Build and run
+
+You need Xcode 16 or later. From the repo folder:
+
+```bash
+xcodebuild -project Potions.xcodeproj -scheme Potions -destination 'platform=macOS' -derivedDataPath build build
+```
+
+```bash
+open build/Build/Products/Debug/Potions.app
+```
+
+The app has no Dock icon: look for two small potions in the menu bar, and quit from there. To run the tests:
+
+```bash
+xcodebuild -project Potions.xcodeproj -scheme Potions -destination 'platform=macOS' -derivedDataPath build test
+```
 
 ## Requirements
 
