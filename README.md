@@ -6,7 +6,7 @@ Status: early. The app starts with Demo mode off and shows your real Claude and 
 
 ## Build and run
 
-You need Xcode 16 or later. From the repo folder:
+You need Xcode 26 or later: older Swift compilers fail to build the app. From the repo folder:
 
 ```bash
 xcodebuild -project Potions.xcodeproj -scheme Potions -destination 'platform=macOS' -derivedDataPath build build
@@ -16,10 +16,10 @@ xcodebuild -project Potions.xcodeproj -scheme Potions -destination 'platform=mac
 open build/Build/Products/Debug/Potions.app
 ```
 
-The app has no Dock icon: look for two small Potions in the menu bar, and quit from there. To run the tests:
+The app has no Dock icon: look for two small Potions in the menu bar, and quit from there. To run every check (the lint rules, then the tests), as CI does on each pull request:
 
 ```bash
-xcodebuild -project Potions.xcodeproj -scheme Potions -destination 'platform=macOS' -derivedDataPath build test
+scripts/check.sh
 ```
 
 To check the views without the menu bar, draw them to PNGs in light and dark (written to `build/renders`):

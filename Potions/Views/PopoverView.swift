@@ -64,7 +64,9 @@ struct PopoverView: View {
 
             Toggle("Demo mode", isOn: $store.isDemoMode)
             Toggle("Launch at login", isOn: Binding(
-                get: { launchAtLogin.isOn }, set: launchAtLogin.set
+                // A closure, not the method reference `launchAtLogin.set`, whose
+                // thunk crashes the Swift compiler in Xcode 26.
+                get: { launchAtLogin.isOn }, set: { launchAtLogin.set($0) }
             ))
             if let errorText = launchAtLogin.errorText {
                 Text(errorText).disabled(true)
