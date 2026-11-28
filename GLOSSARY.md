@@ -37,5 +37,5 @@ A mode in which the Potions are driven by made-up Readings instead of a Tool's r
 _Avoid_: Fake mode, test mode, sample data
 
 **Stale**:
-Describes a Reading old enough that the Tool may have been used elsewhere since it was taken.
+Describes a Reading old enough that it may no longer match the Tool's real usage.
 _Avoid_: Expired, outdated

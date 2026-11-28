@@ -2,32 +2,25 @@
 
 A macOS menu-bar app that shows how much of your Claude and Codex usage limits is left, as animated potion bottles. See [docs/spec.md](docs/spec.md) for the design and [GLOSSARY.md](GLOSSARY.md) for the terms.
 
-Status: designed, not built yet. Only the Claude status line script exists so far.
+Status: designed, not built yet.
 
-## Claude status line setup
+## Requirements
 
-Claude Code only shares your 5-hour and 7-day limit percentages with a status line script. This repo's script saves each Reading for the app and prints the Levels left under your prompt, for example `🧪 5h 62% · 7d 80% left`.
+- macOS 14 Sonoma or later.
+- The `claude` CLI (Claude Code), signed in with a Claude Pro, Max or Ultra plan, for the Claude potions.
+- The `codex` CLI, signed in with ChatGPT, for the Codex potions.
 
-1. Install `jq` if you don't have it: `brew install jq`.
-2. Back up `~/.claude/settings.json`, then set its `statusLine` key, keeping every other key:
+You can have just one of the two. The other Tool's potions are hidden.
 
-   ```json
-   {
-     "statusLine": {
-       "type": "command",
-       "command": "bash ~/Documents/projects/potions/scripts/claude-statusline.sh"
-     }
-   }
-   ```
+## How it gets your usage
 
-   Claude Code runs only one status line command. If you already have one that you still want in the terminal, call this script from yours instead, passing it the same input and discarding its output.
+Every few minutes, Potions asks each CLI for your current limits:
 
-3. Send any message in Claude Code. The Reading is saved after the next reply.
+- **Claude:** it runs `claude` and asks it for plan usage, which is the same information `/usage` shows.
+- **Codex:** it runs `codex app-server` and calls its `account/rateLimits/read` method.
 
-The Claude desktop app runs the status line in the background without showing it, so this works there too. Percentages are only sent on Claude Pro, Max and Ultra plans.
+These checks don't run a model or use any tokens. The numbers come from your accounts, so they include usage from other devices. Each Claude check starts Claude Code for a moment, so any startup hooks you've configured run each time.
 
 ## What is stored locally
 
-- `~/.claude/potions/claude-reading.json` holds only your latest Claude Reading: two percentages, their reset times, and when it was taken. It's plain text, readable only by your user account, and overwritten on each update.
-- The app reads Codex's own session logs in `~/.codex/sessions` and never writes there.
-- Nothing is sent over the network.
+Nothing is written to disk: Potions keeps only the latest Readings in memory. It makes no network requests and never reads your logins itself; the CLIs handle that.

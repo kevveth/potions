@@ -2,7 +2,7 @@
 
 A macOS menu-bar app that shows how much of Claude's and Codex's usage limits remain, drawn as animated potion bottles. Terms in **bold** are defined in [GLOSSARY.md](../GLOSSARY.md).
 
-Status: design agreed 2026-11-27. Nothing built yet.
+Status: design agreed 2026-11-27; data sources revised 2026-11-28. Nothing built yet.
 
 ## Decisions
 
@@ -15,67 +15,97 @@ Status: design agreed 2026-11-27. Nothing built yet.
 | Colours | Claude: amber, turning red when **Low** (Level below 20%). Codex: teal, turning violet when Low. The 7d Potions use their Tool's colours. |
 | Drawing | 2D SwiftUI: bottle shape, liquid clipped inside it, a waving surface (`TimelineView` + `Canvas`), rising bubbles, a glass highlight. Keep the Potion drawing behind one view so a 3D version could replace it later. No Spline (its Apple export needs a paid plan). |
 | Animation | When a new **Reading** arrives, the liquid springs to the new Level. At **Refill** (the Window's reset time passes) it pours back to full, even without a new Reading. Between Readings it holds still: no estimating. |
+| Refresh | Ask both Tools for a Reading every 5 minutes, and again when the popover opens (at most once a minute). |
 | Popover text | Per Potion: the Level as a percentage, "refills in 2h 14m", and "as of 40m ago" only when the Reading is **Stale**. |
-| Stale | A Reading older than 30 minutes is Stale, and its Potions dim. |
-| Missing data | A Tool with no Reading is hidden. If neither Tool has one (and **Demo mode** is off), the menu bar shows one empty outline, and the popover shows setup steps. |
-| History | Keep only each Tool's latest Reading. |
+| Stale | A Reading older than 30 minutes is Stale (for example, the checks keep failing or the Mac is offline), and its Potions dim. |
+| Missing data | A Tool is hidden when its CLI isn't found, isn't signed in, or reports no plan limits. If neither Tool has a Reading (and **Demo mode** is off), the menu bar shows one empty outline, and the popover shows setup steps. |
+| History | Keep only each Tool's latest Reading, in memory. |
 | Demo mode | A toggle that drives the Potions with made-up Readings that drain and refill. Used for building, previews, screenshots and sharing. |
 | Launch at login | A toggle in the popover (`SMAppService.mainApp`), off until the user turns it on. |
-| Sandbox | On. On first launch the user grants `~/.claude` and `~/.codex` through a folder picker. The app keeps read-only security-scoped bookmarks to them. |
-| Privacy | Local only: no network, no account. The app reads its two granted folders and nothing else. |
-| Sharing | Planned for later (notarized download, which needs an Apple Developer account). Not the Mac App Store. |
+| Sandbox | Off. The app runs the user's own `claude` and `codex` CLIs, which need the user's logins and their own folders; a sandboxed app can't do that. |
+| Privacy | The app makes no network requests and handles no credentials itself. It only runs the two CLIs, which contact their own services with their own logins. |
+| Sharing | Planned for later, as a notarized download (needs an Apple Developer account). Not the Mac App Store. |
 
 ## Data sources
 
-### Claude: status line script
+Both Readings come straight from each Tool's account, so they include usage on other devices. Neither request runs a model or uses tokens: verified 2026-11-28 (Claude reported 0 turns, 0 tokens and $0, and repeated checks left the percentages unchanged).
 
-Claude Code passes JSON to a custom status line script after each reply. For Pro, Max and Ultra subscribers it includes the following (only after the first reply in a session, and either Window may be absent):
+### Claude: `get_usage` control request
+
+Run the user's `claude` CLI in stream-JSON mode and send one control request on stdin:
+
+```bash
+claude -p --input-format stream-json --output-format stream-json --verbose --no-session-persistence
+```
 
 ```json
-"rate_limits": {
-  "five_hour": { "used_percentage": 23.5, "resets_at": 1738425600 },
-  "seven_day": { "used_percentage": 41.2, "resets_at": 1738857600 }
+{"type":"control_request","request_id":"u1","request":{"subtype":"get_usage","skip_behaviors":true}}
+```
+
+Read stdout lines until the `control_response` with `request_id` `u1`, then close stdin. The useful part of `response.response`:
+
+```json
+{
+  "subscription_type": "pro",
+  "rate_limits_available": true,
+  "rate_limits": {
+    "five_hour": { "utilization": 60, "resets_at": "2026-11-27T15:00:00.294580+00:00" },
+    "seven_day": { "utilization": 36, "resets_at": "2026-12-01T03:00:00.294601+00:00" }
+  }
 }
 ```
 
-`resets_at` is Unix epoch seconds. Source: <https://code.claude.com/docs/en/statusline>.
+- `utilization` is the percent used; `resets_at` is an ISO 8601 string with fractional seconds.
+- When `rate_limits_available` is false (API key or no subscription), hide Claude.
+- `--no-session-persistence` keeps checks out of the user's Claude history.
+- Each check starts Claude Code briefly, so the user's startup hooks run each time. `--bare` would skip them but also drops the subscription login, so it returns no limits.
+- This request is internal to Claude Code, not a documented public interface. It's the request Claude Code's own usage meter uses (`skip_behaviors` exists "for callers that need only the plan rate limits, such as a usage meter"). Keep the parser in one small function with fixture tests.
 
-[`scripts/claude-statusline.sh`](../scripts/claude-statusline.sh) runs on each update. It:
-1. reads the JSON from stdin;
-2. if `rate_limits` is present, atomically writes `~/.claude/potions/claude-reading.json` (owner-only permissions) containing `taken_at` (epoch seconds) and the `five_hour` / `seven_day` objects as given. If it's absent, it leaves the previous Reading alone;
-3. prints `🧪 5h 62% · 7d 80% left` (Levels, rounded).
+### Codex: `account/rateLimits/read`
 
-The user sets it up by hand (see [README](../README.md)). A one-click installer is deferred.
+Run `codex -s read-only -a never app-server` and speak newline-delimited JSON-RPC on stdin/stdout ([docs](https://www.codex-docs.com/en/docs/app-server); marked experimental):
 
-The Claude desktop app runs the status line command in the background without displaying it. That was observed on 2026-11-27: a status line cache file was written at the exact minute only a desktop session was active. Claude Code runs only one status line command, so a user with an existing one either replaces it or calls this script from theirs.
+1. `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"potions","version":"…"}}}` and wait for its result.
+2. Send the `{"jsonrpc":"2.0","method":"initialized"}` notification, then wait about a second (calling too early can return empty data).
+3. `{"jsonrpc":"2.0","id":2,"method":"account/rateLimits/read"}` and read the result.
 
-### Codex: session logs
-
-Codex writes `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`. This includes runs started from Claude Code's Codex plugin, which have `originator: "Claude Code"`. Lines with `type: "event_msg"` and `payload.type: "token_count"` carry:
+The useful part of the result:
 
 ```json
-"rate_limits": {
-  "limit_id": "codex",
-  "primary":   { "used_percent": 12.0, "window_minutes": 300,   "resets_at": 1764200000 },
-  "secondary": { "used_percent": 40.0, "window_minutes": 10080, "resets_at": 1764700000 },
-  "plan_type": "…"
+"rateLimits": {
+  "limitId": "codex",
+  "primary":   { "usedPercent": 82, "windowDurationMins": 300,   "resetsAt": 1795831480 },
+  "secondary": { "usedPercent": 36, "windowDurationMins": 10080, "resetsAt": 1796291006 },
+  "planType": "…"
 }
 ```
 
-- Map Windows by `window_minutes` (300 → 5h, 10080 → 7d), not by `primary`/`secondary`.
-- The latest Reading is the `token_count` line with the newest top-level `timestamp`, across recent files. Several sessions can run at once, so file order isn't enough.
-- Scan only the last couple of days of folders, and read each file from the end.
-- These formats aren't official APIs. Keep each parser in one small function with fixture tests, so an update is a one-file fix.
+- Map Windows by `windowDurationMins` (300 → 5h, 10080 → 7d), not by `primary`/`secondary`.
+- `resetsAt` is Unix epoch seconds.
+- Stop the process after reading. Keeping it running to receive `account/rateLimits/updated` notifications is a possible later improvement.
+
+### Finding the CLIs
+
+Apps launched from Finder don't get the shell's `PATH`. Look in the usual install locations (`/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`), then fall back to asking the user's login shell (`$SHELL -lc 'command -v claude'`). Allow an override in settings. On this Mac: `claude` is at `/opt/homebrew/bin/claude`, and `codex` is at `~/.local/bin/codex`.
+
+### Rejected alternatives
+
+- **Claude Code status line.** It's official, but the desktop app never runs status line commands. Tested 2026-11-27 in two sessions, including a freshly started one.
+- **The `api.anthropic.com/api/oauth/usage` endpoint.** It's undocumented, needs the app to read Claude Code's login from the Keychain, and is reported to rate-limit often.
+- **Scraping `/usage` text.** Fragile, and the structured request above gives the same numbers.
+- **Codex session logs.** They only update while Codex runs, and are superseded by `account/rateLimits/read`.
+- **Depending on [CodexBar](https://github.com/steipete/CodexBar).** It solves the data side, but adds a dependency on another app, and its Claude path reads Keychain credentials.
 
 ## Architecture sketch
 
 ```
 PotionsApp (MenuBarExtra)
-├── ReadingStore (@Observable)    latest Reading per Tool, demo toggle, clock
-│   ├── ClaudeReadingSource       reads ~/.claude/potions/claude-reading.json
-│   ├── CodexReadingSource        scans ~/.codex/sessions for the newest token_count
-│   └── DemoReadingSource         made-up draining and refilling Readings
-├── FolderAccess                  folder picker + security-scoped bookmarks
+├── ReadingStore (@Observable)    latest Reading per Tool, demo toggle, clock, refresh timer
+│   ├── ClaudeReadingSource       runs claude, sends get_usage, parses the response
+│   ├── CodexReadingSource        runs codex app-server, calls account/rateLimits/read
+│   ├── DemoReadingSource         made-up draining and refilling Readings
+│   └── ProcessRunner (protocol)  starts a CLI and exchanges JSON lines; faked in tests
+├── CLILocator                    finds claude and codex (see above)
 ├── MenuBarLabel                  two tiny 5h Potions rendered to an NSImage
 └── PopoverView
     ├── PotionView (×4)           bottle, liquid, wave, bubbles, Low colour, dimming
@@ -84,29 +114,35 @@ PotionsApp (MenuBarExtra)
     └── settings row              demo mode, launch at login, quit
 ```
 
-- **Refreshing:** poll the sources every 15 seconds. That's simpler than file watching and cheap, because only the newest files are read. A 1-second tick (or `TimelineView`) drives Refill and Stale from `resets_at` and `taken_at`.
+- **Timeouts:** give each check 15 seconds, then stop the process and keep the previous Reading.
 - **Derived state is pure:** Level, Low, Refill and Stale come from a Reading plus the current time, through plain functions that take an injected clock, so they're easy to unit-test.
 - **Menu-bar risk to spike first:** `MenuBarExtra` labels don't animate like normal views. Render the two tiny Potions with `ImageRenderer` into a non-template `NSImage`, and update it when a Level changes. The flowing animation is for the popover.
 
 ## Testing
 
-- Unit tests for both parsers, using synthetic fixture lines in the test target (never copied from real logs).
+- Unit tests for both parsers, using synthetic fixture JSON in the test target (never copied from real responses).
+- Source tests inject a fake `ProcessRunner`. Tests never run the real `claude` or `codex`.
 - Unit tests for Level, Low, Refill, Stale and Tool hiding, with an injected clock.
 - SwiftUI previews and manual checks use Demo mode.
 
 ## Build slices
 
-1. **Skeleton:** Xcode project, menu-bar app, sandbox entitlements, Demo mode feeding static Potions.
+1. **Skeleton:** Xcode project, menu-bar app with the sandbox off, Demo mode feeding static Potions.
 2. **PotionView:** wave, bubbles, spring to a new Level, Low colours, Refill pour, Stale dimming.
 3. **Menu-bar label:** two tiny Potions rendered to an image.
-4. **Codex source:** folder grant plus parser, with fixture tests.
-5. **Claude source:** status line file reader, with fixture tests. The script is already in `scripts/`.
-6. **Popover polish:** details text, Tool hiding, empty state and SetupView, launch-at-login toggle.
-7. **README:** setup, folder grants, status line setup, what's stored locally.
+4. **Process plumbing:** `ProcessRunner`, `CLILocator`, the refresh timer and timeouts.
+5. **Codex source:** app-server handshake plus parser, with fixture tests.
+6. **Claude source:** `get_usage` request plus parser, with fixture tests.
+7. **Popover polish:** details text, Tool hiding, empty state and SetupView, launch-at-login toggle.
+8. **README:** requirements (both CLIs installed and signed in), what the app runs and stores.
+
+## Open questions
+
+- From 2026-06-15, scripted Claude use (`claude -p`) draws on a separate budget. The usage check reports $0 and makes no model call, but it hasn't been confirmed that it doesn't count against that budget in some other way.
 
 ## Deferred
 
-- A one-click status line installer.
+- Keeping `codex app-server` running for live `account/rateLimits/updated` notifications.
 - A Reading history, for pace and trends.
 - Notarized distribution (needs an Apple Developer account, $99/year).
 - A 3D Potion (RealityKit with a Blender model).
