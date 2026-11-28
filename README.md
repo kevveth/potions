@@ -6,7 +6,7 @@ Status: early. The app starts with Demo mode off and shows your real Claude and 
 
 ## Build and run
 
-You need Xcode 16 or later. From the repo folder:
+You need Xcode 26 or later: older Swift compilers fail to build the app. From the repo folder:
 
 ```bash
 xcodebuild -project Potions.xcodeproj -scheme Potions -destination 'platform=macOS' -derivedDataPath build build
