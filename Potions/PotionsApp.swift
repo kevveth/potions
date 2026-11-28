@@ -5,9 +5,8 @@ struct PotionsApp: App {
     @State private var store: ReadingStore
 
     init() {
-        // Starts in Demo mode while only Codex has live Readings; switch it off in
-        // the popover to see them.
-        let store = ReadingStore(isDemoMode: true, liveSources: Self.liveSources)
+        // Starts with live Readings now that both Tools have them.
+        let store = ReadingStore(isDemoMode: false, liveSources: Self.liveSources)
         store.startTicking()
         store.startRefreshing()
         _store = State(initialValue: store)
@@ -16,7 +15,11 @@ struct PotionsApp: App {
     /// None while the app is only hosting the tests, which must never run a real CLI.
     private static var liveSources: [any LiveReadingSource] {
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { return [] }
-        return [CodexReadingSource(locator: CLILocator(), runner: SystemProcessRunner())]
+        let locator = CLILocator(), runner = SystemProcessRunner()
+        return [
+            ClaudeReadingSource(locator: locator, runner: runner),
+            CodexReadingSource(locator: locator, runner: runner),
+        ]
     }
 
     var body: some Scene {
