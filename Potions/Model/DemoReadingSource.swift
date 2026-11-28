@@ -14,10 +14,10 @@ struct DemoReadingSource {
         guard tool == .codex, let checksFailedAt = checksFailedAt(now) else {
             return freshReading(for: tool, at: now)
         }
-        // The last Reading before the checks failed, made to look 40 minutes old
-        // already, so Stale shows straight away. Its Levels hold still meanwhile.
+        // The last Reading before the checks failed, made to look already past
+        // the Stale age, so Stale shows straight away. Its Levels hold still meanwhile.
         var reading = freshReading(for: tool, at: checksFailedAt)
-        reading.takenAt = checksFailedAt - 40 * 60
+        reading.takenAt = checksFailedAt - (PotionDisplay.staleAge + 10 * 60)
         return reading
     }
 
