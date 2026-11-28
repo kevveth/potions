@@ -75,7 +75,7 @@ struct ReadingStoreTests {
 
         store.receive(reading(.claude, fiveHourRefillsIn: 3600))
         clock.advance(by: 600)
-        store.updateDisplay()
+        store.tick()
 
         let potion = try #require(store.displayModel.potion(.claude, .fiveHour))
         #expect(potion.nextRefill?.at == received + 3600)
@@ -88,7 +88,7 @@ struct ReadingStoreTests {
                               fiveHourRefillsIn: 3600, sevenDayRefillsIn: 200_000))
 
         clock.advance(by: elapsed)
-        store.updateDisplay()
+        store.tick()
 
         let potion = try #require(store.displayModel.potion(.claude, .fiveHour))
         #expect(potion.level == .full)
@@ -103,7 +103,7 @@ struct ReadingStoreTests {
         let store = makeStore()
         store.receive(reading(.claude, fiveHourUsed: 95, fiveHourRefillsIn: 60))
         clock.advance(by: 120)
-        store.updateDisplay()
+        store.tick()
 
         store.receive(reading(.claude, fiveHourUsed: 30))
 
@@ -207,7 +207,7 @@ struct ReadingStoreTests {
         #expect(popoverPotion.level.percent == 60)
 
         clock.advance(by: 31 * 60)
-        store.updateDisplay()
+        store.tick()
 
         #expect(store.displayModel.menuBarPotions.first?.isStale == true)
     }
