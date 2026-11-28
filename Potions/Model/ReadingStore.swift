@@ -99,14 +99,13 @@ final class ReadingStore {
     /// again, discarding any check still running under the old path. Returns false,
     /// saving nothing, if the path isn't an executable file.
     func setCLIPath(_ path: String?, for tool: Tool) -> Bool {
-        guard let locator = liveSources.first(where: { $0.tool == tool })?.locator else { return false }
-        // The paths live in the sources' locators, so this key path stands for them.
+        guard let source = liveSources.first(where: { $0.tool == tool }) else { return false }
         let saved = withMutation(keyPath: \.liveSources) {
-            locator.setCLIPath(path, for: tool.cliName)
+            source.locator.setCLIPath(path, for: tool.cliName)
         }
         guard saved else { return false }
         discardRunningCheck(for: tool)
-        if !isDemoMode, let source = liveSources.first(where: { $0.tool == tool }) {
+        if !isDemoMode {
             Task { await check(source) }
         }
         return true
