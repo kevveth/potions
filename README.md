@@ -2,7 +2,7 @@
 
 A macOS menu-bar app that shows how much of your Claude and Codex usage limits is left, as animated potion bottles. See [docs/spec.md](docs/spec.md) for the design and [GLOSSARY.md](GLOSSARY.md) for the terms.
 
-Status: early. The app starts in Demo mode, showing made-up Readings. Switch Demo mode off in the popover to see your real Codex usage; Claude's comes later.
+Status: early. The app shows your real Claude and Codex usage. Turn on Demo mode in the popover to see made-up Readings instead.
 
 ## Build and run
 
