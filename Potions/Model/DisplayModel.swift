@@ -120,12 +120,15 @@ struct DisplayModel: Equatable, Sendable {
         potions
             .filter { $0.window == .fiveHour }
             .map { fiveHour in
-                var shown = fiveHour
+                // A 5h Level can't be used while the 7d Window reads 0%, so the
+                // tiny Potion shows the 7d one, drawn fully empty.
                 if let sevenDay = potion(fiveHour.tool, .sevenDay), sevenDay.level.readsZero {
-                    shown = sevenDay
+                    return MenuBarPotion(
+                        tool: sevenDay.tool, window: .sevenDay, level: .empty, isStale: sevenDay.isStale
+                    )
                 }
                 return MenuBarPotion(
-                    tool: shown.tool, window: shown.window, level: shown.level, isStale: shown.isStale
+                    tool: fiveHour.tool, window: .fiveHour, level: fiveHour.level, isStale: fiveHour.isStale
                 )
             }
     }
@@ -139,7 +142,7 @@ extension DisplayModel {
     /// Pure given the Readings, time, calendar and locale.
     init(
         readings: [Tool: Reading], now: Date,
-        calendar: Calendar = .current, locale: Locale = .current
+        calendar: Calendar = .autoupdatingCurrent, locale: Locale = .autoupdatingCurrent
     ) {
         for tool in Tool.allCases {
             guard let reading = readings[tool] else { continue }

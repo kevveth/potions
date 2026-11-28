@@ -42,8 +42,8 @@ final class ReadingStore {
     init(
         isDemoMode: Bool,
         clock: @escaping () -> Date = { Date() },
-        calendar: Calendar = .current,
-        locale: Locale = .current,
+        calendar: Calendar = .autoupdatingCurrent,
+        locale: Locale = .autoupdatingCurrent,
         liveSources: [any LiveReadingSource] = [],
         cliPaths: any CLIPathOverrides = SavedCLIPaths()
     ) {

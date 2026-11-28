@@ -67,9 +67,8 @@ private struct MenuBarImage: View {
                     .frame(width: potionSize.width, height: potionSize.height)
             }
             ForEach(potions, id: \.tool) { potion in
-                let level = potion.window == .sevenDay && potion.level.readsZero ? .empty : potion.level
                 PotionView(
-                    level: level,
+                    level: potion.level,
                     liquid: potion.tool.liquidColor(
                         isLow: potion.level.isLow, onLightBar: onLightBar
                     ),
