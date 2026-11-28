@@ -89,6 +89,8 @@ MainActor.assumeIsolated {
         snapshot(PopoverView(store: empty), dark: dark, to: "\(dir)/popover-empty-\(name).png")
         snapshot(PopoverView(store: stale), dark: dark, to: "\(dir)/popover-stale-\(name).png")
         snapshot(potionStates(), dark: dark, to: "\(dir)/potions-\(name).png")
+        snapshot(CLIPathsView(store: empty).padding(12).frame(width: 360), dark: dark,
+                 to: "\(dir)/cli-paths-\(name).png")
         // Demo, Low, no Readings and Stale Codex side by side. The image picks its light- or
         // dark-bar version from this appearance, as it does from the real menu bar.
         let bars = HStack(spacing: 30) {

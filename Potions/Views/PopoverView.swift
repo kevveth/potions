@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What opens from the menu bar: every Potion, the appearance switch, Demo mode and
-/// Quit.
+/// What opens from the menu bar: every Potion, the appearance switch, CLI paths,
+/// Demo mode and Quit.
 struct PopoverView: View {
     @Bindable var store: ReadingStore
     /// A preference, so it is remembered between launches.
@@ -37,6 +37,11 @@ struct PopoverView: View {
                 }
             }
             .pickerStyle(.segmented)
+
+            // For a CLI Potions can't find on its own. Closed by default.
+            DisclosureGroup("CLI paths") {
+                CLIPathsView(store: store).padding(.top, 6)
+            }
 
             HStack {
                 Toggle("Demo mode", isOn: $store.isDemoMode)
