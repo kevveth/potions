@@ -136,7 +136,10 @@ struct LiveCodexTests {
         let runner = codex()
         let store = makeStore(runner, locator: FakeCLILocator(finds: false))
 
+        #expect(store.checkingForFirstReading)
         await store.refresh()
+        #expect(!store.checkingForFirstReading)
+        #expect(store.checkProblems[.codex] == .cliMissing)
 
         #expect(store.displayModel.hiddenTools == [.claude, .codex])
         #expect(await runner.launches.isEmpty)
@@ -150,6 +153,7 @@ struct LiveCodexTests {
         await runner.setBehaviour(.cannotStart)
         await store.refresh()
 
+        #expect(store.checkProblems[.codex] == .cannotLaunch)
         #expect(store.displayModel.hiddenTools == [.claude, .codex])
         #expect(store.displayModel.potions.isEmpty)
     }
@@ -170,6 +174,7 @@ struct LiveCodexTests {
 
         await store.refresh()
 
+        #expect(store.checkProblems[.codex] == .signedOut)
         #expect(store.displayModel.hiddenTools == [.claude, .codex])
         #expect(store.displayModel.potions.isEmpty)
     }

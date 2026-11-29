@@ -71,7 +71,7 @@ import SwiftUI
     .padding(12)
 }
 
-MainActor.assumeIsolated {
+@MainActor func renderViews() async {
     _ = NSApplication.shared
     let dir = CommandLine.arguments[1]
     var now = Date(timeIntervalSince1970: 1_000_000)
@@ -79,13 +79,24 @@ MainActor.assumeIsolated {
     now += 4
     demo.tick()
     let low = lowStore()
-    let empty = ReadingStore(isDemoMode: false)
+    let runner = FakeProcessRunner(replies: [
+        "initialize": [#"{"result":{}}"#],
+        "account/rateLimits/read": [#"{"error":{"code":-32600,"message":"authentication required"}}"#],
+    ])
+    let sources: [any LiveReadingSource] = [
+        ClaudeReadingSource(locator: FakeCLILocator(finds: false), runner: runner),
+        CodexReadingSource(locator: FakeCLILocator(), runner: runner, pause: { _ in }),
+    ]
+    let checking = ReadingStore(isDemoMode: false, liveSources: sources)
+    let empty = ReadingStore(isDemoMode: false, liveSources: sources)
+    await empty.refresh()
     let stale = staleStore()
 
     for dark in [false, true] {
         let name = dark ? "dark" : "light"
         snapshot(PopoverView(store: demo), dark: dark, to: "\(dir)/popover-demo-\(name).png")
         snapshot(PopoverView(store: low), dark: dark, to: "\(dir)/popover-low-\(name).png")
+        snapshot(PopoverView(store: checking), dark: dark, to: "\(dir)/popover-checking-\(name).png")
         snapshot(PopoverView(store: empty), dark: dark, to: "\(dir)/popover-empty-\(name).png")
         snapshot(PopoverView(store: stale), dark: dark, to: "\(dir)/popover-stale-\(name).png")
         snapshot(potionStates(), dark: dark, to: "\(dir)/potions-\(name).png")
@@ -102,3 +113,5 @@ MainActor.assumeIsolated {
         snapshot(bars, dark: dark, to: "\(dir)/menubar-\(name).png")
     }
 }
+
+await renderViews()

@@ -14,7 +14,11 @@ struct PopoverView: View {
     var body: some View {
         VStack(spacing: 16) {
             if store.displayModel.showsSetup {
-                SetupView()
+                SetupView(
+                    checking: store.checkingForFirstReading, problems: store.checkProblems,
+                    chooseCLI: chooseCLI, retry: { Task { await store.refresh() } },
+                    tryDemo: { store.isDemoMode = true }
+                )
             } else {
                 HStack(alignment: .top, spacing: 24) {
                     ForEach(Tool.allCases, id: \.self) { tool in
@@ -184,7 +188,7 @@ private struct ToolPotionsView: View {
             VStack(spacing: 0) {
                 Text(potion.headline)
                     .font(window == .fiveHour ? .title3.bold() : .body.weight(.medium))
-                Text(potion.refillText)
+                Text(potion.windowDetail)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 if let staleText = potion.staleText {
@@ -194,6 +198,8 @@ private struct ToolPotionsView: View {
                 }
             }
             .monospacedDigit()
+            .help(potion.refillText)
+            .accessibilityHidden(true)
         }
     }
 }

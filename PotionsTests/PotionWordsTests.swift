@@ -37,9 +37,10 @@ struct PotionWordsTests {
 
         let potion = try #require(store.displayModel.potion(.claude, .fiveHour))
 
-        #expect(potion.headline == "5h  42%")
+        #expect(potion.windowDetail == "5h · refills in 2h 40m")
+        #expect(potion.headline == "42% left")
         #expect(potion.spokenLabel == "Claude 5h")
-        #expect(potion.spokenValue == "42%, refills 3:40 PM")
+        #expect(potion.spokenValue == "42% left, refills 3:40 PM")
     }
 
     @Test func aStalePotionAlsoSaysHowOldItsReadingIs() throws {
@@ -51,7 +52,7 @@ struct PotionWordsTests {
         let potion = try #require(store.displayModel.potion(.codex, .fiveHour))
 
         #expect(potion.spokenLabel == "Codex 5h")
-        #expect(potion.spokenValue == "42%, refills 3:40 PM, as of 40m ago")
+        #expect(potion.spokenValue == "42% left, refills 3:40 PM, as of 40m ago")
     }
 
     @Test func theMenuBarNamesEachToolsPotionAndMarksStaleOnes() throws {

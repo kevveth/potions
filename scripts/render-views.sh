@@ -9,5 +9,5 @@ mkdir -p "$out" build
 sources=$(find Potions -name '*.swift' ! -name PotionsApp.swift)
 # shellcheck disable=SC2086
 swiftc -swift-version 6 -target "$(uname -m)-apple-macos14.0" \
-    $sources scripts/render-views/main.swift -o build/render-views
+    -module-cache-path build/ModuleCache $sources PotionsTests/FakeProcessRunner.swift scripts/render-views/main.swift -o build/render-views
 build/render-views "$out"

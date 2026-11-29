@@ -33,6 +33,7 @@ struct PotionDisplay: Equatable, Sendable {
     /// used and a new Reading arrives.
     var nextRefill: Date?
     var refillText: String
+    var windowDetail: String
     /// Seconds from when the Reading was taken to the display's time.
     var readingAge: TimeInterval
 
@@ -45,23 +46,22 @@ struct PotionDisplay: Equatable, Sendable {
     /// Such as "as of 40m ago", only when Stale.
     var staleText: String? {
         guard isStale else { return nil }
-        return "as of \(durationText(minutes: Int(readingAge / 60))) ago"
+        return "as of \(Self.durationText(minutes: Int(readingAge / 60))) ago"
     }
 
-    /// The popover's first line for the Potion, such as "5h  42%".
-    var headline: String { "\(window.shortName)  \(level.text)" }
+    /// The popover's first line for the Potion, such as "42% left".
+    var headline: String { "\(level.text) left" }
 
     /// What VoiceOver calls the Potion, such as "Claude 5h".
     var spokenLabel: String { "\(tool.name) \(window.shortName)" }
 
-    /// What VoiceOver reads for the Potion, such as "42%, refills 3:40 PM".
-    /// The popover shows the same text.
+    /// VoiceOver includes the exact Refill time available on hover.
     var spokenValue: String {
-        [level.text, refillText, staleText].compactMap { $0 }.joined(separator: ", ")
+        [headline, refillText, staleText].compactMap { $0 }.joined(separator: ", ")
     }
 
     /// The two largest units, such as "2h 14m" or "3d 4h".
-    private func durationText(minutes: Int) -> String {
+    private static func durationText(minutes: Int) -> String {
         let (days, hours) = (minutes / 1440, minutes / 60 % 24)
         if days > 0 { return "\(days)d \(hours)h" }
         if hours > 0 { return "\(hours)h \(minutes % 60)m" }
@@ -80,6 +80,8 @@ extension PotionDisplay {
         if let resetsAt = windowReading.resetsAt, now < resetsAt {
             level = Level(percent: 100 - windowReading.percentUsed)
             nextRefill = resetsAt
+            let minutes = Int(ceil(resetsAt.timeIntervalSince(now) / 60))
+            windowDetail = "\(window.shortName) · refills in \(Self.durationText(minutes: minutes))"
             refillText = Self.upcomingRefillText(
                 at: resetsAt, now: now, calendar: calendar, locale: locale
             )
@@ -87,6 +89,7 @@ extension PotionDisplay {
             // Refilled, or no Window running: full until the Tool is used again.
             level = .full
             refillText = "full"
+            windowDetail = window.shortName
         }
     }
 

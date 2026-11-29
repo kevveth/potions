@@ -1,6 +1,7 @@
 import Foundation
-import Testing
+#if canImport(Potions)
 @testable import Potions
+#endif
 
 /// A ProcessRunner that starts nothing. It answers JSON-RPC requests, as
 /// `codex app-server` does, and control requests, as `claude` in stream-JSON mode
@@ -46,11 +47,6 @@ actor FakeProcessRunner: ProcessRunner {
     func releaseHeldLaunch() {
         heldLaunch?.resume()
         heldLaunch = nil
-    }
-
-    /// Waits until at least `count` launches have been asked for.
-    func waitForLaunches(_ count: Int) async {
-        await waitUntil { launches.count >= count }
     }
 
     func run<Result: Sendable>(

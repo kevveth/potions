@@ -7,6 +7,13 @@ import Observation
 final class ReadingStore {
     private(set) var displayModel = DisplayModel()
 
+    private(set) var checkProblems: [Tool: CheckProblem] = [:]
+
+    /// Used by the empty popover until every configured Tool has answered.
+    var checkingForFirstReading: Bool {
+        displayModel.showsSetup && liveSources.contains { checkProblems[$0.tool] == nil }
+    }
+
     /// Switching either way drops the current Readings and any running check, so
     /// made-up and real ones never mix. Live checks pause in Demo mode, and start
     /// again as soon as it is switched off.
@@ -14,6 +21,7 @@ final class ReadingStore {
         didSet {
             guard isDemoMode != oldValue else { return }
             readings = [:]
+            checkProblems = [:]
             Tool.allCases.forEach(discardRunningCheck)
             demoSource = DemoReadingSource(startedAt: clock())
             tick()
@@ -126,6 +134,7 @@ final class ReadingStore {
         if let running = runningChecks[tool] {
             return await running.value
         }
+        checkProblems[tool] = nil
         let discarded = discardedChecks[tool]
         let running = Task {
             let result = await source.check()
@@ -141,11 +150,12 @@ final class ReadingStore {
         switch result {
         case .windows(let windows):
             receive(Reading(tool: tool, windows: windows, takenAt: clock()))
-        case .toolUnavailable:
-            readings[tool] = nil
-            updateDisplay()
-        case .failed:
-            break
+        case .problem(let problem):
+            checkProblems[tool] = problem
+            if problem != .failed {
+                readings[tool] = nil
+                updateDisplay()
+            }
         }
     }
 

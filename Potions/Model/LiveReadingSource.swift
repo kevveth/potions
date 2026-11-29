@@ -1,14 +1,15 @@
 import Foundation
 
+/// What prevented a Tool from supplying a new Reading.
+enum CheckProblem: Equatable, Sendable {
+    case cliMissing, cannotLaunch, signedOut, limitsUnavailable, failed
+}
+
 /// What one check of a Tool's CLI found.
 enum CheckResult: Equatable, Sendable {
     /// The Tool's current Windows, for a new Reading.
     case windows([Window: WindowReading])
-    /// Clear evidence the Tool can't be shown: its CLI isn't found or can't run, or
-    /// it reports not being signed in. The Tool is hidden.
-    case toolUnavailable
-    /// A timeout, crash, or empty or unrecognised reply. The previous Reading stays.
-    case failed
+    case problem(CheckProblem)
 }
 
 /// Gets a real Reading for one Tool by running its CLI.
@@ -29,7 +30,7 @@ extension LiveReadingSource {
         workingDirectory: URL,
         exchange: @escaping @Sendable (any CLISession) async throws -> CheckResult
     ) async -> CheckResult {
-        guard let cli = await locator.locate(tool.cliName) else { return .toolUnavailable }
+        guard let cli = await locator.locate(tool.cliName) else { return .problem(.cliMissing) }
         try? FileManager.default.createDirectory(at: workingDirectory, withIntermediateDirectories: true)
         let launch = CLILaunch(
             executable: cli.executable,
@@ -40,9 +41,9 @@ extension LiveReadingSource {
         do {
             return try await runner.run(launch, timeout: .seconds(15), exchange: exchange)
         } catch ProcessRunnerError.couldNotStart {
-            return .toolUnavailable
+            return .problem(.cannotLaunch)
         } catch {
-            return .failed
+            return .problem(.failed)
         }
     }
 }

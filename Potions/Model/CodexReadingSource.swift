@@ -26,7 +26,7 @@ struct CodexReadingSource: LiveReadingSource {
         try await pause(.seconds(1))
 
         var result = try await readRateLimits(id: 2, on: session)
-        if result == .failed {
+        if result == .problem(.failed) {
             // It can come back empty right after startup, so ask once more.
             try await pause(.seconds(1))
             result = try await readRateLimits(id: 3, on: session)
@@ -36,9 +36,9 @@ struct CodexReadingSource: LiveReadingSource {
 
     private func readRateLimits(id: Int, on session: any CLISession) async throws -> CheckResult {
         let reply = try await call(id, "account/rateLimits/read", on: session)
-        if reply.isNotSignedIn { return .toolUnavailable }
+        if reply.isNotSignedIn { return .problem(.signedOut) }
         let windows = reply.result?.rateLimits?.windows ?? [:]
-        return windows.isEmpty ? .failed : .windows(windows)
+        return windows.isEmpty ? .problem(.failed) : .windows(windows)
     }
 
     /// Sends a request and waits for the reply with the same id.

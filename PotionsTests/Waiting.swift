@@ -28,3 +28,10 @@ func waitUntil(
 func letOtherTasksRun(isolation: isolated (any Actor)? = #isolation) async {
     for _ in 0..<100 { await Task.yield() }
 }
+
+extension FakeProcessRunner {
+    /// Waits until at least `count` launches have been asked for.
+    func waitForLaunches(_ count: Int) async {
+        await waitUntil { launches.count >= count }
+    }
+}
