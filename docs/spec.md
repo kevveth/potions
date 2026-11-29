@@ -19,9 +19,9 @@ Status: design agreed 2026-11-27; data sources revised 2026-11-28. Demo mode (#2
 | Display updates | Recompute what's shown every minute and when the Mac wakes, so Refill and Stale appear without waiting for a new Reading. In Demo mode, every 2 seconds instead. |
 | Settings | One gear button in the popover's bottom-right corner opens a native menu: Appearance (a submenu), Demo mode, Launch at login, Choose Claude CLI…, Choose Codex CLI…, then Quit after a divider. ⌘Q still quits. The popover itself shows only the Potions, or the setup steps. |
 | Appearance | System / Light / Dark, in the settings menu, remembered between launches. It changes only the popover: macOS draws the menu bar. |
-| Popover text | Per Potion: the Level as a percentage, the Refill as a clock time, and "as of 40m ago" only when the Reading is **Stale**. The Refill reads "refills 3:40 PM" when it's today and "refills Tue 3:00 AM" on another day, in the Mac's 12h or 24h style, rounded to the nearest minute. A full Potion with no reset time ahead (its Refill has passed, or no Window is running) reads "full". VoiceOver reads the same text. The Stale age stays relative, because it says how far to trust the Level. |
+| Popover text | Per Potion: the Level as a percentage ("42% left"), then the Window and the time until the Refill ("5h · refills in 2h 40m", rounded up to the minute), and "as of 40m ago" only when the Reading is **Stale**. Hovering shows the Refill's clock time: "refills 3:40 PM" when it's today and "refills Tue 3:00 AM" on another day, in the Mac's 12h or 24h style, rounded to the nearest minute. A full Potion with no reset time ahead (its Refill has passed, or no Window is running) shows just the Window, and its hover reads "full". VoiceOver reads the popover's text plus the clock time, such as "42% left, refills in 2h 40m, at 3:40 PM, as of 40m ago" ("100% left, full" for a full Potion). The Stale age stays relative, because it says how far to trust the Level. |
 | Stale | A Reading older than 30 minutes is Stale (for example, the checks keep failing or the Mac is offline), and its Potions dim. |
-| Missing data | A Tool is hidden only on clear evidence: its CLI isn't found or can't run, it reports not being signed in, or it reports no plan limits (Claude's `rate_limits_available` is false). A timeout, crash, empty or unrecognised reply keeps the previous Reading instead. If neither Tool has a Reading (and **Demo mode** is off), the menu bar shows one empty outline, and the popover shows setup steps. |
+| Missing data | A Tool is hidden only on clear evidence: its CLI isn't found or can't run, it reports not being signed in, or it reports no plan limits (Claude's `rate_limits_available` is false). A timeout, crash, empty or unrecognised reply keeps the previous Reading instead. If neither Tool has a Reading (and **Demo mode** is off), the menu bar shows one empty outline, and the popover shows the setup screen: "Checking for Readings…" during the first check, then each Tool's problem (CLI missing, can't open the CLI, signed out, no usage limits, or check failed), with Choose CLI…, Retry (⌘R) and Try Demo mode. |
 | History | Keep only each Tool's latest Reading, in memory. |
 | Demo mode | A toggle that drives the Potions with made-up Readings that drain and refill. Used for building, previews, screenshots and sharing. |
 | Launch at login | A checkmarked item in the settings menu (`SMAppService.mainApp`), off until the user turns it on. The toggle shows `SMAppService.mainApp.status` each time, rather than a saved copy, so it stays right when the user changes it in System Settings. Registration errors and "needs approval" are shown as a line in the menu under it. |
@@ -122,8 +122,8 @@ PotionsApp (MenuBarExtra)
 ├── MenuBarLabel                  two tiny 5h Potions rendered to an NSImage
 └── PopoverView
     ├── PotionView (×4)           bottle, liquid, wave, bubbles, Low colour, dimming
-    ├── details text              %, refill time, Stale age
-    ├── SetupView                 shown when no Tool has a Reading
+    ├── details text              %, Window and refill countdown, Stale age
+    ├── SetupView                 shown when no Tool has a Reading: checking, each Tool's problem, Choose CLI, Retry, Demo mode
     └── settings menu             appearance, demo mode, launch at login, CLI paths, quit
 ```
 
