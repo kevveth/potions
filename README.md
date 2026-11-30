@@ -15,7 +15,15 @@ Free and open source under the [MIT License](LICENSE). Potions is an independent
 
 ## Install
 
-There's no download yet, so build it yourself. You need Xcode 26 or later: older Swift compilers fail to build the app.
+Download `Potions-<version>.zip` from the [latest release](https://github.com/kevveth/potions/releases/latest), unzip it, and move `Potions.app` to Applications. It runs on Apple Silicon and Intel Macs.
+
+The app isn't notarized (that needs a paid Apple Developer account), so macOS blocks it the first time. Open it once, then go to System Settings › Privacy & Security, click **Open Anyway** next to the message about Potions, and confirm. After that it opens normally.
+
+The app doesn't check for updates. Watch the repository's releases on GitHub to hear about new versions.
+
+### Build from source
+
+You need Xcode 26 or later: older Swift compilers fail to build the app.
 
 ```bash
 git clone https://github.com/kevveth/potions.git && cd potions
