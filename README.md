@@ -3,8 +3,8 @@
 A macOS menu-bar app that shows how much of your Claude and Codex usage limits is left, as animated potion bottles.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/popover-dark.png">
-  <img src="docs/images/popover-light.png" alt="The Potions popover in Demo mode: Claude's 5h and 7d Potions in amber, Codex's in teal and violet, each with its Level left and time until it refills" width="360">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-dark.gif">
+  <img src="docs/images/demo-light.gif" alt="The Potions popover in Demo mode: Claude's 5h and 7d Potions in amber drain slowly while Codex's 5h Potion runs out, turns violet as it goes Low, then refills in teal. Each shows its Level left and time until it refills" width="360">
 </picture>
 
 It asks your own `claude` and `codex` CLIs for your limits. That runs no model, and Potions itself makes no network requests and saves no usage data.
@@ -69,7 +69,11 @@ To check the views without the menu bar, draw them to PNGs in light and dark (wr
 scripts/render-views.sh
 ```
 
-Its `popover-demo-light.png` and `popover-demo-dark.png` renders in `build/renders` are copied unchanged to `docs/images/popover-light.png` and `popover-dark.png` (the README header), so redo them whenever the popover's text or layout changes.
+The README header is a recording of the popover in Demo mode. Redo it whenever the popover's text or layout changes (takes about 15 seconds and needs `ffmpeg`; a small window shows on screen while it records). It writes `docs/images/demo-light.gif` and `demo-dark.gif`:
+
+```bash
+scripts/record-demo.sh
+```
 
 To see the running app's open windows (the popover while it's open, the floating window), save them as PNGs in `build/captures`. This needs Screen Recording permission for the app running it, and can't capture menus:
 
