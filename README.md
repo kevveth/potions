@@ -65,6 +65,12 @@ scripts/render-views.sh
 
 Its `popover-demo-light.png` and `popover-demo-dark.png` renders in `build/renders` are copied unchanged to `docs/images/popover-light.png` and `popover-dark.png` (the README header), so redo them whenever the popover's text or layout changes.
 
+To see the running app's open windows (the popover while it's open, the floating window), save them as PNGs in `build/captures`. This needs Screen Recording permission for the app running it, and can't capture menus:
+
+```bash
+scripts/capture-windows.sh
+```
+
 ## Requirements
 
 - macOS 14 Sonoma or later.
