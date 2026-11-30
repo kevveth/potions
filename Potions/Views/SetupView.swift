@@ -1,7 +1,12 @@
 import SwiftUI
 
-/// The first live check and the actions available when neither Tool has a Reading.
+/// The first live check and the actions available when neither Tool has a Reading,
+/// or, when every Tool is turned off, a way to turn one back on.
 struct SetupView: View {
+    /// Every Tool is turned off, so there's nothing to check.
+    let noToolShown: Bool
+    /// Turns a Tool back on, from the "Choose a Tool to show" screen.
+    let showTool: (Tool) -> Void
     let checking: Bool
     let problems: [Tool: CheckProblem]
     let chooseCLI: (Tool) -> Void
@@ -9,6 +14,22 @@ struct SetupView: View {
     let tryDemo: () -> Void
 
     var body: some View {
+        if noToolShown {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Choose a Tool to show").font(.headline)
+                HStack {
+                    ForEach(Tool.allCases, id: \.self) { tool in
+                        Button("Show \(tool.name)") { showTool(tool) }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            checkingOrProblems
+        }
+    }
+
+    private var checkingOrProblems: some View {
         VStack(alignment: .leading, spacing: 12) {
             if checking {
                 HStack {

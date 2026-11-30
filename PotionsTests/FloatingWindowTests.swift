@@ -9,8 +9,7 @@ struct FloatingWindowTests {
     let defaults: UserDefaults
 
     init() throws {
-        defaults = try #require(UserDefaults(suiteName: "FloatingWindowTests"))
-        defaults.removePersistentDomain(forName: "FloatingWindowTests")
+        defaults = try freshDefaults(for: "FloatingWindowTests")
     }
 
     @Test func showingTwiceKeepsOneWindowOpen() {
