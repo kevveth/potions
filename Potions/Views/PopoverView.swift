@@ -72,6 +72,8 @@ struct PopoverView: View {
                 }
             }
 
+            Button("Keep on screen") { FloatingPotionsWindow.shared.show(store: store) }
+
             Toggle("Demo mode", isOn: $store.isDemoMode)
             Toggle("Launch at login", isOn: Binding(
                 // A closure, not the method reference `launchAtLogin.set`, whose

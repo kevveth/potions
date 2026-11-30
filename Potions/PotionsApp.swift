@@ -9,11 +9,20 @@ struct PotionsApp: App {
         let store = ReadingStore(isDemoMode: false, liveSources: Self.liveSources)
         store.start()
         _store = State(initialValue: store)
+        // After launch finishes, so AppKit is ready for a window. Not while hosting
+        // the tests, which make their own.
+        if !Self.isTesting {
+            DispatchQueue.main.async { FloatingPotionsWindow.shared.restore(store: store) }
+        }
+    }
+
+    private static var isTesting: Bool {
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     }
 
     /// None while the app is only hosting the tests, which must never run a real CLI.
     private static var liveSources: [any LiveReadingSource] {
-        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { return [] }
+        if isTesting { return [] }
         let runner = SystemProcessRunner()
         let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
         let locator = CLILocator(
