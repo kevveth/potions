@@ -55,6 +55,8 @@ To check the views without the menu bar, draw them to PNGs in light and dark (wr
 scripts/render-views.sh
 ```
 
+Its `popover-demo-light.png` and `popover-demo-dark.png` renders in `build/renders` are copied unchanged to `docs/images/popover-light.png` and `popover-dark.png` (the README header), so redo them whenever the popover's text or layout changes.
+
 ## Requirements
 
 - macOS 14 Sonoma or later.
