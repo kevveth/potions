@@ -86,6 +86,8 @@ struct PotionDisplay: Equatable, Sendable {
 }
 
 extension PotionDisplay {
+    /// Works out what one Window's Potion shows at `now`: its Level, the time to its
+    /// Refill, and whether its Reading is Stale. A Window whose Refill has passed shows full.
     init(
         tool: Tool, window: Window, windowReading: WindowReading, takenAt: Date, now: Date,
         calendar: Calendar, locale: Locale

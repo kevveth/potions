@@ -1,0 +1,7 @@
+# Only the mechanical rules CODING_STANDARDS.md used to ask reviewers to catch.
+only_rules:
+  - missing_docs
+included:
+  - Potions
+missing_docs:
+  error: [open, public, package, internal]

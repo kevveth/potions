@@ -5,6 +5,8 @@ import Observation
 @MainActor
 @Observable
 final class ReadingStore {
+    /// What the popover and menu bar show, recomputed whenever a Reading arrives or
+    /// time moves on.
     private(set) var displayModel = DisplayModel()
 
     /// Each Tool's problem from its latest answered check. It stays until a new
@@ -62,6 +64,9 @@ final class ReadingStore {
     /// The loop recomputing the display, at the cadence of the current mode.
     @ObservationIgnored private var displayLoop: Task<Void, Never>?
 
+    /// Starts with no Readings, or made-up ones in Demo mode. Tests inject the clock,
+    /// calendar, locale, sources, saved Tool choice and sleep. Call `start()` to begin
+    /// the loops.
     init(
         isDemoMode: Bool,
         clock: @escaping () -> Date = { Date() },
@@ -83,6 +88,7 @@ final class ReadingStore {
         tick()
     }
 
+    /// Keeps the Reading as its Tool's latest and updates the display.
     func receive(_ reading: Reading) {
         readings[reading.tool] = reading
         updateDisplay()

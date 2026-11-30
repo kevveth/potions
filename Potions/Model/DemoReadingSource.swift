@@ -4,12 +4,14 @@ import Foundation
 /// again, much faster than a real Window so it can be watched. Codex's Reading
 /// also goes Stale for a while in every cycle, as if its checks kept failing.
 struct DemoReadingSource {
+    /// When Demo mode was switched on. The cycles count from here.
     let startedAt: Date
 
     /// Codex is Stale for the last `staleSeconds` of every `staleCycle`.
     private let staleCycle: TimeInterval = 90
     private let staleSeconds: TimeInterval = 30
 
+    /// The made-up Reading for the Tool at `now`.
     func reading(for tool: Tool, at now: Date) -> Reading {
         guard tool == .codex, let checksFailedAt = checksFailedAt(now) else {
             return freshReading(for: tool, at: now)
