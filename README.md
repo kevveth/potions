@@ -4,7 +4,7 @@ A macOS menu-bar app that shows how much of your Claude and Codex usage limits i
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/popover-dark.png">
-  <img src="docs/images/popover-light.png" alt="The Potions popover in Demo mode: Claude's 5h and 7d Potions in amber, Codex's in teal and violet, each with its Level and refill time" width="360">
+  <img src="docs/images/popover-light.png" alt="The Potions popover in Demo mode: Claude's 5h and 7d Potions in amber, Codex's in teal and violet, each with its Level left and time until it refills" width="360">
 </picture>
 
 It asks your own `claude` and `codex` CLIs for your limits. That uses no tokens, and Potions itself makes no network requests and saves nothing to disk.
