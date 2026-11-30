@@ -7,7 +7,7 @@ A macOS menu-bar app that shows how much of your Claude and Codex usage limits i
   <img src="docs/images/popover-light.png" alt="The Potions popover in Demo mode: Claude's 5h and 7d Potions in amber, Codex's in teal and violet, each with its Level left and time until it refills" width="360">
 </picture>
 
-It asks your own `claude` and `codex` CLIs for your limits. That uses no tokens, and Potions itself makes no network requests and saves nothing to disk.
+It asks your own `claude` and `codex` CLIs for your limits. That runs no model, and Potions itself makes no network requests and saves no usage data.
 
 Status: early. The app starts with Demo mode off and shows your real Claude and Codex usage. Turn on Demo mode in the gear menu to see made-up Readings instead.
 
@@ -94,11 +94,13 @@ Every few minutes, Potions asks each CLI for your current limits:
 - **Claude:** it runs `claude` and asks it for plan usage, which is the same information `/usage` shows.
 - **Codex:** it runs `codex app-server` and calls its `account/rateLimits/read` method.
 
-These checks don't run a model or use any tokens. The numbers come from your accounts, so they include usage from other devices. Claude checks skip your Claude Code settings, so your hooks don't run on every check.
+These checks don't run a model: in testing they used 0 tokens and left the percentages unchanged. Whether Claude counts them against its separate budget for scripted use isn't confirmed. The numbers come from your accounts, so they include usage from other devices. Claude checks skip your Claude Code settings, so your hooks don't run on every check.
 
 ## What is stored locally
 
-Nothing is written to disk: Potions keeps only the latest Readings in memory. It makes no network requests and never reads your logins itself; the CLIs handle that.
+Potions keeps only the latest Readings, in memory: no usage data is written to disk. It makes no network requests and never reads your logins itself; the CLIs handle that.
+
+It does save your settings (CLI paths, shown Tools, Potion colors, appearance and the floating window's position) in the app's preferences, and creates an empty folder in its caches for Claude checks to run in.
 
 ## Contributing
 
