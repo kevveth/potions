@@ -9,8 +9,10 @@ struct FloatingWindowTests {
     let defaults: UserDefaults
 
     init() throws {
-        defaults = try #require(UserDefaults(suiteName: "FloatingWindowTests"))
-        defaults.removePersistentDomain(forName: "FloatingWindowTests")
+        // One suite per test, since tests run in parallel.
+        let suite = "FloatingWindowTests-\(UUID().uuidString)"
+        defaults = try #require(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
     }
 
     @Test func showingTwiceKeepsOneWindowOpen() {

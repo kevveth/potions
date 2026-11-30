@@ -15,6 +15,8 @@ struct PopoverView: View {
         VStack(spacing: 16) {
             if store.displayModel.showsSetup {
                 SetupView(
+                    noToolShown: store.shownTools.isEmpty,
+                    showTool: { store.setShown(true, for: $0) },
                     checking: store.checkingForFirstReading, problems: store.checkProblems,
                     chooseCLI: chooseCLI, retry: { Task { await store.refresh() } },
                     tryDemo: { store.isDemoMode = true }
@@ -84,6 +86,14 @@ struct PopoverView: View {
                 Text(errorText).disabled(true)
             } else if launchAtLogin.needsApproval {
                 Text("Approve Potions in System Settings > General > Login Items.").disabled(true)
+            }
+
+            Divider()
+            ForEach(Tool.allCases, id: \.self) { tool in
+                Toggle("Show \(tool.name)", isOn: Binding(
+                    get: { store.shownTools.contains(tool) },
+                    set: { store.setShown($0, for: tool) }
+                ))
             }
 
             Divider()

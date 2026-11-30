@@ -12,10 +12,14 @@ final class ReadingStore {
     /// check returns Windows, and on switching Demo mode.
     private(set) var checkProblems: [Tool: CheckProblem] = [:]
 
-    /// Whether the setup screen is showing while some live source's Tool hasn't
-    /// answered its first check yet.
+    /// The Tools the user chose to show. A hidden Tool's CLI isn't run, and it has
+    /// no Potions, in Demo mode too.
+    private(set) var shownTools: Set<Tool>
+
+    /// Whether the setup screen is showing while some shown live source's Tool
+    /// hasn't answered its first check yet.
     var checkingForFirstReading: Bool {
-        displayModel.showsSetup && liveSources.contains { checkProblems[$0.tool] == nil }
+        displayModel.showsSetup && shownSources.contains { checkProblems[$0.tool] == nil }
     }
 
     /// Switching either way drops the current Readings and any running check, so
@@ -39,6 +43,7 @@ final class ReadingStore {
     private var readings: [Tool: Reading] = [:]
     private var demoSource: DemoReadingSource
     private let liveSources: [any LiveReadingSource]
+    private let savedShownTools: SavedShownTools
     private let clock: () -> Date
     private let calendar: Calendar
     private let locale: Locale
@@ -63,6 +68,7 @@ final class ReadingStore {
         calendar: Calendar = .autoupdatingCurrent,
         locale: Locale = .autoupdatingCurrent,
         liveSources: [any LiveReadingSource] = [],
+        shownTools: SavedShownTools = SavedShownTools(),
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         self.isDemoMode = isDemoMode
@@ -70,6 +76,8 @@ final class ReadingStore {
         self.calendar = calendar
         self.locale = locale
         self.liveSources = liveSources
+        savedShownTools = shownTools
+        self.shownTools = shownTools.load()
         self.sleep = sleep
         demoSource = DemoReadingSource(startedAt: clock())
         tick()
@@ -85,7 +93,7 @@ final class ReadingStore {
     func refresh() async {
         guard !isDemoMode else { return }
         await withTaskGroup(of: Void.self) { group in
-            for source in liveSources {
+            for source in shownSources {
                 group.addTask { await self.check(source) }
             }
         }
@@ -120,10 +128,35 @@ final class ReadingStore {
         }
         guard saved else { return false }
         discardRunningCheck(for: tool)
-        if !isDemoMode {
+        if !isDemoMode, shownTools.contains(tool) {
             Task { await check(source) }
         }
         return true
+    }
+
+    /// Shows or hides a Tool and saves the choice. Hiding drops its Reading, its
+    /// problem and any check still running. Showing checks it at once, unless in
+    /// Demo mode, where it gets made-up Readings on the next tick.
+    func setShown(_ isShown: Bool, for tool: Tool) {
+        guard shownTools.contains(tool) != isShown else { return }
+        if isShown {
+            shownTools.insert(tool)
+        } else {
+            shownTools.remove(tool)
+            discardRunningCheck(for: tool)
+            readings[tool] = nil
+            checkProblems[tool] = nil
+        }
+        savedShownTools.save(shownTools)
+        tick()
+        if isShown, !isDemoMode, let source = liveSources.first(where: { $0.tool == tool }) {
+            Task { await check(source) }
+        }
+    }
+
+    /// The live sources of the Tools the user chose to show.
+    private var shownSources: [any LiveReadingSource] {
+        liveSources.filter { shownTools.contains($0.tool) }
     }
 
     private func discardRunningCheck(for tool: Tool) {
@@ -168,7 +201,7 @@ final class ReadingStore {
     /// display model so a Refill or a Reading turning Stale shows without a new Reading.
     func tick() {
         if isDemoMode {
-            for tool in Tool.allCases {
+            for tool in shownTools {
                 readings[tool] = demoSource.reading(for: tool, at: clock())
             }
         }

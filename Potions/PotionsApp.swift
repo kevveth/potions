@@ -6,7 +6,11 @@ struct PotionsApp: App {
 
     init() {
         // Starts with live Readings now that both Tools have them.
-        let store = ReadingStore(isDemoMode: false, liveSources: Self.liveSources)
+        let store = ReadingStore(
+            isDemoMode: false, liveSources: Self.liveSources,
+            // In memory only while hosting the tests, so they never change the choice.
+            shownTools: SavedShownTools(defaults: Self.isTesting ? nil : .standard)
+        )
         store.start()
         _store = State(initialValue: store)
         // After launch finishes, so AppKit is ready for a window. Not while hosting
