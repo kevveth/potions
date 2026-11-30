@@ -32,7 +32,10 @@ struct PotionDisplay: Equatable, Sendable {
     /// the Potion is full, and the next reset time is unknown until the Tool is
     /// used and a new Reading arrives.
     var nextRefill: Date?
-    var refillText: String
+    /// The time until the Refill, such as "refills in 2h 40m". Nil when the Potion is full.
+    var refillCountdown: String?
+    /// The Refill's clock time, such as "3:40 PM". Nil when the Potion is full.
+    var refillClock: String?
     /// Seconds from when the Reading was taken to the display's time.
     var readingAge: TimeInterval
 
@@ -45,23 +48,36 @@ struct PotionDisplay: Equatable, Sendable {
     /// Such as "as of 40m ago", only when Stale.
     var staleText: String? {
         guard isStale else { return nil }
-        return "as of \(durationText(minutes: Int(readingAge / 60))) ago"
+        return "as of \(Self.durationText(minutes: Int(readingAge / 60))) ago"
     }
 
-    /// The popover's first line for the Potion, such as "5h  42%".
-    var headline: String { "\(window.shortName)  \(level.text)" }
+    /// The popover's first line for the Potion, such as "42% left".
+    var headline: String { "\(level.text) left" }
 
     /// What VoiceOver calls the Potion, such as "Claude 5h".
     var spokenLabel: String { "\(tool.name) \(window.shortName)" }
 
-    /// What VoiceOver reads for the Potion, such as "42%, refills 3:40 PM".
-    /// The popover shows the same text.
+    /// The popover's second line, such as "5h · refills in 2h 40m".
+    var windowDetail: String {
+        [window.shortName, refillCountdown].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// The Refill's clock time on hover, such as "refills 3:40 PM", or "full".
+    var refillText: String { refillClock.map { "refills \($0)" } ?? "full" }
+
+    /// What VoiceOver reads: the popover's text, minus the Window name that
+    /// `spokenLabel` already says, plus the Refill's clock time from the hover.
+    /// Such as "42% left, refills in 2h 40m, at 3:40 PM, as of 40m ago", or
+    /// "100% left, full" when no Refill is ahead.
     var spokenValue: String {
-        [level.text, refillText, staleText].compactMap { $0 }.joined(separator: ", ")
+        let refill = refillCountdown.flatMap { countdown in
+            refillClock.map { "\(countdown), at \($0)" }
+        } ?? "full"
+        return [headline, refill, staleText].compactMap { $0 }.joined(separator: ", ")
     }
 
     /// The two largest units, such as "2h 14m" or "3d 4h".
-    private func durationText(minutes: Int) -> String {
+    private static func durationText(minutes: Int) -> String {
         let (days, hours) = (minutes / 1440, minutes / 60 % 24)
         if days > 0 { return "\(days)d \(hours)h" }
         if hours > 0 { return "\(hours)h \(minutes % 60)m" }
@@ -80,17 +96,20 @@ extension PotionDisplay {
         if let resetsAt = windowReading.resetsAt, now < resetsAt {
             level = Level(percent: 100 - windowReading.percentUsed)
             nextRefill = resetsAt
-            refillText = Self.upcomingRefillText(
+            let minutes = Int(ceil(resetsAt.timeIntervalSince(now) / 60))
+            refillCountdown = "refills in \(Self.durationText(minutes: minutes))"
+            refillClock = Self.refillClock(
                 at: resetsAt, now: now, calendar: calendar, locale: locale
             )
         } else {
             // Refilled, or no Window running: full until the Tool is used again.
             level = .full
-            refillText = "full"
+            refillCountdown = nil
+            refillClock = nil
         }
     }
 
-    private static func upcomingRefillText(
+    private static func refillClock(
         at date: Date, now: Date, calendar: Calendar, locale: Locale
     ) -> String {
         let seconds = date.timeIntervalSinceReferenceDate
@@ -102,7 +121,7 @@ extension PotionDisplay {
         formatter.timeZone = calendar.timeZone
         formatter.dateFormat = DateFormatter.dateFormat(fromTemplate: template, options: 0, locale: locale)
         let time = formatter.string(from: minute).replacingOccurrences(of: "\u{202F}", with: " ")
-        return "refills \(time)"
+        return time
     }
 }
 

@@ -7,7 +7,8 @@ out="${1:-build/renders}"
 mkdir -p "$out" build
 # Every app source except PotionsApp.swift, whose @main would clash with the script's.
 sources=$(find Potions -name '*.swift' ! -name PotionsApp.swift)
+# -module-cache-path keeps swiftc's module cache inside build/.
 # shellcheck disable=SC2086
 swiftc -swift-version 6 -target "$(uname -m)-apple-macos14.0" \
-    $sources scripts/render-views/main.swift -o build/render-views
+    -module-cache-path build/ModuleCache $sources PotionsTests/FakeProcessRunner.swift scripts/render-views/main.swift -o build/render-views
 build/render-views "$out"

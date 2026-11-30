@@ -36,7 +36,7 @@ struct ClaudeReadingSource: LiveReadingSource {
             while let line = try await session.nextLine() {
                 if let result = Self.result(of: line, requestID: requestID) { return result }
             }
-            return .failed
+            return .problem(.failed)
         }
     }
 
@@ -49,16 +49,16 @@ struct ClaudeReadingSource: LiveReadingSource {
         case "control_response":
             guard let response = message.response, response.request_id == requestID else { return nil }
             if response.subtype == "error" {
-                return isNotSignedIn(response.error) ? .toolUnavailable : .failed
+                return isNotSignedIn(response.error) ? .problem(.signedOut) : .problem(.failed)
             }
-            guard let usage = response.response else { return .failed }
-            if usage.rate_limits_available == false { return .toolUnavailable }
+            guard let usage = response.response else { return .problem(.failed) }
+            if usage.rate_limits_available == false { return .problem(.limitsUnavailable) }
             let windows = usage.rate_limits?.windows ?? [:]
             // At least one running Window, or the reply says nothing useful.
-            return windows.values.contains { $0.resetsAt != nil } ? .windows(windows) : .failed
+            return windows.values.contains { $0.resetsAt != nil } ? .windows(windows) : .problem(.failed)
         case "result" where message.is_error == true:
             // Claude gave up before answering, for example with no login.
-            return isNotSignedIn(message.result) ? .toolUnavailable : .failed
+            return isNotSignedIn(message.result) ? .problem(.signedOut) : .problem(.failed)
         default:
             return nil
         }

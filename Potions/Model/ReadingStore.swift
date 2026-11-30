@@ -7,6 +7,17 @@ import Observation
 final class ReadingStore {
     private(set) var displayModel = DisplayModel()
 
+    /// Each Tool's problem from its latest answered check. It stays until a new
+    /// result replaces it, so a check in progress doesn't hide it. Cleared when a
+    /// check returns Windows, and on switching Demo mode.
+    private(set) var checkProblems: [Tool: CheckProblem] = [:]
+
+    /// Whether the setup screen is showing while some live source's Tool hasn't
+    /// answered its first check yet.
+    var checkingForFirstReading: Bool {
+        displayModel.showsSetup && liveSources.contains { checkProblems[$0.tool] == nil }
+    }
+
     /// Switching either way drops the current Readings and any running check, so
     /// made-up and real ones never mix. Live checks pause in Demo mode, and start
     /// again as soon as it is switched off.
@@ -14,6 +25,7 @@ final class ReadingStore {
         didSet {
             guard isDemoMode != oldValue else { return }
             readings = [:]
+            checkProblems = [:]
             Tool.allCases.forEach(discardRunningCheck)
             demoSource = DemoReadingSource(startedAt: clock())
             tick()
@@ -140,12 +152,15 @@ final class ReadingStore {
     private func apply(_ result: CheckResult, for tool: Tool) {
         switch result {
         case .windows(let windows):
+            checkProblems[tool] = nil
             receive(Reading(tool: tool, windows: windows, takenAt: clock()))
-        case .toolUnavailable:
-            readings[tool] = nil
-            updateDisplay()
-        case .failed:
-            break
+        case .problem(let problem):
+            checkProblems[tool] = problem
+            // A failed check isn't evidence, so the previous Reading stays.
+            if problem != .failed {
+                readings[tool] = nil
+                updateDisplay()
+            }
         }
     }
 

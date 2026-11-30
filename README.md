@@ -61,7 +61,7 @@ scripts/render-views.sh
 - The `claude` CLI (Claude Code), signed in with a Claude Pro, Max or Ultra plan, for the Claude Potions.
 - The `codex` CLI, signed in with ChatGPT, for the Codex Potions.
 
-You can have just one of the two. The other Tool's Potions are hidden. With neither, the popover shows setup steps and the menu bar one empty Potion outline. If Potions can't find a CLI, choose it from the gear menu.
+You can have just one of the two. The other Tool's Potions are hidden. With neither, the menu bar shows one empty Potion outline, and the popover says "Checking for Readings…" during the first check, then names each Tool's problem (CLI missing, can't open it, signed out, no usage limits, or check failed) with Choose CLI…, Retry (⌘R) and Try Demo mode. You can also choose a CLI from the gear menu.
 
 The gear menu has a Launch at login toggle, off until you turn it on. It reads the system's setting each time the popover opens, so it follows System Settings > General > Login Items.
 
