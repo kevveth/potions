@@ -1,22 +1,24 @@
 import Foundation
 
-/// An AI coding assistant whose usage is shown.
+/// An AI coding assistant whose usage is shown. Each Tool's facts live in `facts`
+/// below, and its `LiveReadingSource` finds its CLI, asks it for a Reading and
+/// parses the reply, so adding a Tool means a case here and a source.
 enum Tool: CaseIterable, Sendable {
     case claude, codex
 
     /// As the popover and VoiceOver show it.
-    var name: String {
-        switch self {
-        case .claude: "Claude"
-        case .codex: "Codex"
-        }
-    }
+    var name: String { facts.name }
 
     /// The name of the Tool's CLI.
-    var cliName: String {
+    var cliName: String { facts.cliName }
+
+    /// The colour preset its Potions use until the user picks another.
+    var defaultColor: PotionColor { facts.defaultColor }
+
+    private var facts: (name: String, cliName: String, defaultColor: PotionColor) {
         switch self {
-        case .claude: "claude"
-        case .codex: "codex"
+        case .claude: ("Claude", "claude", .amber)
+        case .codex: ("Codex", "codex", .teal)
         }
     }
 }

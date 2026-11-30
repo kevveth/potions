@@ -5,6 +5,7 @@ import SwiftUI
 struct SetupView: View {
     /// Every Tool is turned off, so there's nothing to check.
     let noToolShown: Bool
+    /// Turns a Tool back on, from the "Choose a Tool to show" screen.
     let showTool: (Tool) -> Void
     let checking: Bool
     let problems: [Tool: CheckProblem]

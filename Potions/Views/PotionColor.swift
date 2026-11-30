@@ -70,16 +70,6 @@ enum PotionColor: String, CaseIterable {
     }
 }
 
-extension Tool {
-    /// Claude is Amber and Codex Teal until the user picks another preset.
-    var defaultColor: PotionColor {
-        switch self {
-        case .claude: .amber
-        case .codex: .teal
-        }
-    }
-}
-
 extension AppStorage where Value == PotionColor {
     /// The Tool's chosen colour preset, saved as a preference, or its default if none
     /// is saved. `store` is for tests.

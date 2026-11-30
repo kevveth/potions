@@ -7,6 +7,7 @@ struct SavedShownTools {
     /// Nil keeps the choice in memory only, as tests that don't care about it do.
     private let defaults: UserDefaults?
 
+    /// Saves into `defaults`, or nowhere when it's nil.
     init(defaults: UserDefaults? = nil) {
         self.defaults = defaults
     }
@@ -16,6 +17,7 @@ struct SavedShownTools {
         Set(Tool.allCases.filter { defaults?.bool(forKey: key($0)) != true })
     }
 
+    /// Saves each Tool as hidden or not, so a Tool added later starts shown.
     func save(_ shown: Set<Tool>) {
         for tool in Tool.allCases {
             defaults?.set(!shown.contains(tool), forKey: key(tool))

@@ -10,10 +10,7 @@ struct ToolChoiceTests {
     let defaults: UserDefaults
 
     init() throws {
-        // One suite per test, since tests run in parallel.
-        let suite = "ToolChoiceTests-\(UUID().uuidString)"
-        defaults = try #require(UserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
+        defaults = try freshDefaults(for: "ToolChoiceTests")
     }
 
     func makeStore(_ runner: FakeProcessRunner, isDemoMode: Bool = false) -> ReadingStore {
@@ -86,6 +83,24 @@ struct ToolChoiceTests {
         store.setShown(true, for: .codex)
         await waitUntil { store.displayModel.potion(.codex, .fiveHour)?.headline == "60% left" }
         #expect(await runner.launches.count == 1)
+    }
+
+    @Test func showingAToolAgainChecksItAfresh() async throws {
+        let runner = codex()
+        let store = makeStore(runner)
+        await store.refresh()
+        store.setShown(false, for: .codex)
+
+        await runner.holdNextLaunch()
+        store.setShown(true, for: .codex)
+        await runner.waitForLaunches(2)
+        // Its old Reading went when it was hidden, so this is a first check again.
+        #expect(store.checkingForFirstReading)
+        #expect(store.displayModel.showsSetup)
+
+        await runner.releaseHeldLaunch()
+        await waitUntil { store.displayModel.potion(.codex, .fiveHour) != nil }
+        #expect(!store.checkingForFirstReading)
     }
 
     @Test func aHiddenToolHasNoPotionsInDemoMode() {
