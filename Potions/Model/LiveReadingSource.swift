@@ -1,14 +1,26 @@
 import Foundation
 
-/// What prevented a Tool from supplying a new Reading.
+/// What prevented a Tool from supplying a new Reading. A `.failed` check keeps the
+/// previous Reading; every other problem is clear evidence the Tool can't be shown,
+/// so the Tool is hidden.
 enum CheckProblem: Equatable, Sendable {
-    case cliMissing, cannotLaunch, signedOut, limitsUnavailable, failed
+    /// The Tool's CLI isn't found.
+    case cliMissing
+    /// The CLI is found but can't start.
+    case cannotLaunch
+    /// The CLI reports not being signed in.
+    case signedOut
+    /// The CLI reports no usage limits for this account.
+    case limitsUnavailable
+    /// A timeout, crash, or empty or unrecognised reply. The previous Reading stays.
+    case failed
 }
 
 /// What one check of a Tool's CLI found.
 enum CheckResult: Equatable, Sendable {
     /// The Tool's current Windows, for a new Reading.
     case windows([Window: WindowReading])
+    /// Why no Windows came back.
     case problem(CheckProblem)
 }
 

@@ -80,8 +80,8 @@ import SwiftUI
     demo.tick()
     let low = lowStore()
     let runner = FakeProcessRunner(replies: [
-        "initialize": [#"{"result":{}}"#],
-        "account/rateLimits/read": [#"{"error":{"code":-32600,"message":"authentication required"}}"#],
+        "initialize": [CodexReply.empty],
+        "account/rateLimits/read": [CodexReply.notSignedIn],
     ])
     let sources: [any LiveReadingSource] = [
         ClaudeReadingSource(locator: FakeCLILocator(finds: false), runner: runner),

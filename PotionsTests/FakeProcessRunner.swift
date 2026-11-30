@@ -1,4 +1,5 @@
 import Foundation
+// scripts/render-views.sh compiles this file with the app sources, outside the test target.
 #if canImport(Potions)
 @testable import Potions
 #endif
