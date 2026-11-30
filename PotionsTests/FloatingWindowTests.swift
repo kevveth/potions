@@ -18,10 +18,11 @@ struct FloatingWindowTests {
         let store = ReadingStore(isDemoMode: true)
 
         window.show(store: store)
+        let first = window.panel
         window.show(store: store)
 
         #expect(window.isOpen)
-        #expect(window.windowCount == 1)
+        #expect(window.panel === first)
         window.close()
     }
 

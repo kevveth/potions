@@ -44,8 +44,8 @@ struct PopoverView: View {
                 .accessibilityHidden(true)
         }
         .trackingWhetherOnScreen($isOpen)
-        // The popover is the app's only window, so setting the app's appearance
-        // changes just the popover.
+        // The app's only windows are the popover and the floating window, so setting
+        // the app's appearance changes just those.
         .onChange(of: appearance, initial: true) {
             NSApplication.shared.appearance = appearance.nsAppearance
         }

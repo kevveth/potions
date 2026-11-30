@@ -9,12 +9,15 @@ final class FloatingPotionsWindow: NSObject, NSWindowDelegate {
     static let shared = FloatingPotionsWindow()
 
     /// Whether the window was open, saved so it reopens at the next launch.
-    static let isOpenKey = "floatingWindowOpen"
+    private static let isOpenKey = "floatingWindowOpen"
     private let defaults: UserDefaults
     /// macOS saves the window's position under this name. Nil saves none (tests).
     private let frameName: String?
-    private var panel: NSPanel?
+    /// The one window, made the first time it's shown and kept after it closes.
+    private(set) var panel: NSPanel?
 
+    /// `defaults` holds the saved "open" flag and `frameName` names the saved
+    /// position. Tests pass their own defaults and no frame name.
     init(defaults: UserDefaults = .standard, frameName: String? = "FloatingPotionsWindow") {
         self.defaults = defaults
         self.frameName = frameName
@@ -23,15 +26,13 @@ final class FloatingPotionsWindow: NSObject, NSWindowDelegate {
     /// Whether the window is on screen now.
     var isOpen: Bool { panel?.isVisible ?? false }
 
-    /// How many windows this has made, for tests: never more than one.
-    private(set) var windowCount = 0
-
     /// Opens the window, or brings it forward if it's already open.
     func show(store: ReadingStore) {
         let panel = panel ?? makePanel(store: store)
         self.panel = panel
         defaults.set(true, forKey: Self.isOpenKey)
         panel.orderFrontRegardless()
+        panel.makeKey()
     }
 
     /// Reopens the window at launch if it was open when the app last quit.
@@ -44,12 +45,13 @@ final class FloatingPotionsWindow: NSObject, NSWindowDelegate {
         panel?.close()
     }
 
+    /// Closing the window (not quitting the app) clears the saved flag, so the next
+    /// launch doesn't reopen it.
     func windowWillClose(_ notification: Notification) {
         defaults.set(false, forKey: Self.isOpenKey)
     }
 
     private func makePanel(store: ReadingStore) -> NSPanel {
-        windowCount += 1
         let panel = NSPanel(
             contentRect: .zero,
             styleMask: [.titled, .closable, .nonactivatingPanel],
@@ -66,12 +68,11 @@ final class FloatingPotionsWindow: NSObject, NSWindowDelegate {
         panel.isReleasedWhenClosed = false
         panel.delegate = self
         panel.setContentSize(panel.contentView?.fittingSize ?? .zero)
-        if let frameName {
-            if !panel.setFrameUsingName(frameName) { panel.center() }
-            panel.setFrameAutosaveName(frameName)
-        } else {
-            panel.center()
-        }
+        let restored = frameName.map { panel.setFrameUsingName($0) } ?? false
+        // A position saved on a display that's gone would leave it out of reach.
+        let onAScreen = NSScreen.screens.contains { $0.visibleFrame.intersects(panel.frame) }
+        if !restored || !onAScreen { panel.center() }
+        if let frameName { panel.setFrameAutosaveName(frameName) }
         return panel
     }
 }
