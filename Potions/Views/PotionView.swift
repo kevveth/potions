@@ -218,7 +218,7 @@ private struct PotionPreview: View {
     var body: some View {
         PotionView(
             level: level,
-            liquid: Tool.claude.liquidColor(isLow: level.isLow),
+            liquid: Tool.claude.defaultColor.liquid(isLow: level.isLow),
             isStale: isStale,
             isAnimated: true
         )

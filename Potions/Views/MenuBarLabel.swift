@@ -3,10 +3,13 @@ import SwiftUI
 /// The menu-bar item: one tiny Potion for each Tool with a 5h Reading.
 struct MenuBarLabel: View {
     let store: ReadingStore
+    @AppStorage(colorOf: .claude) private var claudeColor
+    @AppStorage(colorOf: .codex) private var codexColor
 
     var body: some View {
         MenuBarImage(
             potions: store.displayModel.menuBarPotions,
+            colors: [.claude: claudeColor, .codex: codexColor],
             spokenText: store.displayModel.menuBarSpokenText
         )
     }
@@ -19,6 +22,8 @@ struct MenuBarLabel: View {
 /// flowing animation is for the popover only.
 private struct MenuBarImage: View {
     let potions: [MenuBarPotion]
+    /// Each Tool's chosen colour preset.
+    let colors: [Tool: PotionColor]
     let spokenText: String
     /// In points. As large as fits the shortest macOS menu bar with room to spare.
     private let potionSize = CGSize(width: 16, height: 20)
@@ -66,7 +71,7 @@ private struct MenuBarImage: View {
             ForEach(potions, id: \.tool) { potion in
                 PotionView(
                     level: potion.level,
-                    liquid: potion.tool.liquidColor(
+                    liquid: (colors[potion.tool] ?? potion.tool.defaultColor).liquid(
                         isLow: potion.level.isLow, onLightBar: onLightBar
                     ),
                     glass: glass,
