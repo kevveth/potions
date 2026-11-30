@@ -53,7 +53,7 @@ import SwiftUI
         HStack(spacing: 16) {
             ForEach(states.indices, id: \.self) { index in
                 let (level, isStale) = states[index]
-                PotionView(level: level, liquid: Tool.claude.liquidColor(isLow: level.isLow),
+                PotionView(level: level, liquid: Tool.claude.defaultColor.liquid(isLow: level.isLow),
                            isStale: isStale)
                     .frame(width: 76, height: 100)
             }
@@ -61,7 +61,7 @@ import SwiftUI
         HStack(spacing: 16) {
             ForEach(states.indices, id: \.self) { index in
                 let (level, isStale) = states[index]
-                PotionView(level: level, liquid: Tool.codex.liquidColor(isLow: level.isLow),
+                PotionView(level: level, liquid: Tool.codex.defaultColor.liquid(isLow: level.isLow),
                            lineWidth: 1.5, isStale: isStale)
                     .frame(width: 16, height: 20)
                     .frame(width: 76)

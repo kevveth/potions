@@ -66,6 +66,12 @@ struct PopoverView: View {
             }
             .pickerStyle(.menu)
 
+            Menu("Colours") {
+                ForEach(Tool.allCases, id: \.self) { tool in
+                    PotionColorPicker(tool: tool)
+                }
+            }
+
             Toggle("Demo mode", isOn: $store.isDemoMode)
             Toggle("Launch at login", isOn: Binding(
                 // A closure, not the method reference `launchAtLogin.set`, whose
@@ -142,6 +148,14 @@ private struct ToolPotionsView: View {
     let tool: Tool
     let model: DisplayModel
     let isAnimated: Bool
+    @AppStorage private var color: PotionColor
+
+    init(tool: Tool, model: DisplayModel, isAnimated: Bool) {
+        self.tool = tool
+        self.model = model
+        self.isAnimated = isAnimated
+        _color = AppStorage(wrappedValue: tool.defaultColor, tool.colorKey)
+    }
 
     var body: some View {
         VStack(spacing: 10) {
@@ -170,7 +184,7 @@ private struct ToolPotionsView: View {
         if let potion = model.potion(tool, window) {
             PotionView(
                 level: potion.level,
-                liquid: tool.liquidColor(isLow: potion.level.isLow),
+                liquid: color.liquid(isLow: potion.level.isLow),
                 // Only the front Potion needs to hide what is behind it.
                 backing: window == .fiveHour ? Color(nsColor: .windowBackgroundColor) : .clear,
                 isStale: potion.isStale,
@@ -201,6 +215,41 @@ private struct ToolPotionsView: View {
             .help(potion.refillText)
             .accessibilityHidden(true)
         }
+    }
+}
+
+/// One Tool's submenu of colour presets, each with a swatch and a checkmark on the
+/// chosen one. The choice is saved as a preference.
+private struct PotionColorPicker: View {
+    let tool: Tool
+    @AppStorage private var color: PotionColor
+
+    init(tool: Tool) {
+        self.tool = tool
+        _color = AppStorage(wrappedValue: tool.defaultColor, tool.colorKey)
+    }
+
+    var body: some View {
+        Picker(tool.name, selection: $color) {
+            ForEach(PotionColor.allCases, id: \.self) { preset in
+                Label { Text(preset.title) } icon: { Image(nsImage: swatch(preset)) }
+                    .tag(preset)
+            }
+        }
+        .pickerStyle(.menu)
+    }
+
+    /// A filled circle. A menu draws SwiftUI symbols in one colour, so the swatch is a
+    /// non-template image.
+    private func swatch(_ preset: PotionColor) -> NSImage {
+        let fill = NSColor(preset.liquid(isLow: false))
+        let image = NSImage(size: NSSize(width: 12, height: 12), flipped: false) { rect in
+            fill.setFill()
+            NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1)).fill()
+            return true
+        }
+        image.isTemplate = false
+        return image
     }
 }
 
