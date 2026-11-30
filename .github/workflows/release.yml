@@ -1,0 +1,31 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # The newest Xcode on the runner, as in check.yml.
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)" && xcodebuild -version
+      - run: scripts/check.sh
+      # One app for Apple Silicon and Intel, ad-hoc signed (the project's CODE_SIGN_IDENTITY
+      # is "-"). There is no Developer ID, so it isn't notarized: see the README's Install.
+      - name: Build
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          xcodebuild -project Potions.xcodeproj -scheme Potions -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath build \
+            ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO MARKETING_VERSION="$version" build
+          app=build/Build/Products/Release/Potions.app
+          lipo -archs "$app/Contents/MacOS/Potions"
+          codesign --verify --strict "$app"
+          ditto -c -k --keepParent "$app" "Potions-$version.zip"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "Potions-${GITHUB_REF_NAME#v}.zip" --title "Potions ${GITHUB_REF_NAME#v}" --generate-notes
