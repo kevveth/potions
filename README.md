@@ -21,6 +21,12 @@ The app isn't notarized (that needs a paid Apple Developer account), so macOS bl
 
 The app doesn't check for updates. Watch the repository's releases on GitHub to hear about new versions.
 
+If you have the [`gh` CLI](https://cli.github.com) signed in, this installs the newest release over your copy, then quits and relaunches the app (it does nothing if you're up to date):
+
+```bash
+scripts/install-latest.sh
+```
+
 ### Build from source
 
 You need Xcode 26 or later: older Swift compilers fail to build the app.
