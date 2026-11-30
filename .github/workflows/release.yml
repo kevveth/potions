@@ -18,14 +18,18 @@ jobs:
       - name: Build
         run: |
           version="${GITHUB_REF_NAME#v}"
+          # For the Publish step: $GITHUB_ENV values reach only later steps.
+          echo "ZIP=Potions-$version.zip" >> "$GITHUB_ENV"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
           xcodebuild -project Potions.xcodeproj -scheme Potions -configuration Release \
             -destination 'generic/platform=macOS' -derivedDataPath build \
             ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO MARKETING_VERSION="$version" build
           app=build/Build/Products/Release/Potions.app
-          lipo -archs "$app/Contents/MacOS/Potions"
+          archs=$(lipo -archs "$app/Contents/MacOS/Potions")
+          echo "$archs" | grep -q arm64 && echo "$archs" | grep -q x86_64 || { echo "error: not universal: $archs" >&2; exit 1; }
           codesign --verify --strict "$app"
           ditto -c -k --keepParent "$app" "Potions-$version.zip"
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" "Potions-${GITHUB_REF_NAME#v}.zip" --title "Potions ${GITHUB_REF_NAME#v}" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" "$ZIP" --title "Potions $VERSION" --generate-notes
