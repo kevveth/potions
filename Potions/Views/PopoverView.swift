@@ -154,7 +154,7 @@ private struct ToolPotionsView: View {
         self.tool = tool
         self.model = model
         self.isAnimated = isAnimated
-        _color = AppStorage(wrappedValue: tool.defaultColor, tool.colorKey)
+        _color = AppStorage(colorOf: tool)
     }
 
     var body: some View {
@@ -226,30 +226,17 @@ private struct PotionColorPicker: View {
 
     init(tool: Tool) {
         self.tool = tool
-        _color = AppStorage(wrappedValue: tool.defaultColor, tool.colorKey)
+        _color = AppStorage(colorOf: tool)
     }
 
     var body: some View {
         Picker(tool.name, selection: $color) {
             ForEach(PotionColor.allCases, id: \.self) { preset in
-                Label { Text(preset.title) } icon: { Image(nsImage: swatch(preset)) }
+                Label { Text(preset.title) } icon: { Image(nsImage: preset.swatch) }
                     .tag(preset)
             }
         }
         .pickerStyle(.menu)
-    }
-
-    /// A filled circle. A menu draws SwiftUI symbols in one colour, so the swatch is a
-    /// non-template image.
-    private func swatch(_ preset: PotionColor) -> NSImage {
-        let fill = NSColor(preset.liquid(isLow: false))
-        let image = NSImage(size: NSSize(width: 12, height: 12), flipped: false) { rect in
-            fill.setFill()
-            NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1)).fill()
-            return true
-        }
-        image.isTemplate = false
-        return image
     }
 }
 

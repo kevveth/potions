@@ -3,8 +3,8 @@ import SwiftUI
 /// The menu-bar item: one tiny Potion for each Tool with a 5h Reading.
 struct MenuBarLabel: View {
     let store: ReadingStore
-    @AppStorage(Tool.claude.colorKey) private var claudeColor = Tool.claude.defaultColor
-    @AppStorage(Tool.codex.colorKey) private var codexColor = Tool.codex.defaultColor
+    @AppStorage(colorOf: .claude) private var claudeColor
+    @AppStorage(colorOf: .codex) private var codexColor
 
     var body: some View {
         MenuBarImage(

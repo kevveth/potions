@@ -32,6 +32,15 @@ struct PotionColorTests {
         }
     }
 
+    @Test func amberAndVioletTurnRedAndTheOtherLowColoursDiffer() {
+        let red = Color(red: 0.91, green: 0.18, blue: 0.15)
+        #expect(PotionColor.amber.liquid(isLow: true) == red)
+        #expect(PotionColor.violet.liquid(isLow: true) == red)
+        let others = [PotionColor.teal, .rose, .green, .blue].map { $0.liquid(isLow: true) }
+        #expect(Set(others.map(\.description)).count == 4)
+        #expect(!others.contains(red))
+    }
+
     @Test func amberAndTealKeepTheOriginalColours() {
         #expect(PotionColor.amber.liquid(isLow: false) == Color(red: 0.98, green: 0.67, blue: 0.08))
         #expect(PotionColor.amber.liquid(isLow: false, onLightBar: true) == Color(red: 0.85, green: 0.50, blue: 0.00))
@@ -44,10 +53,11 @@ struct PotionColorTests {
     @Test func aSavedChoiceIsReadBackAndAMissingOneIsTheDefault() throws {
         let defaults = try #require(UserDefaults(suiteName: "PotionColorTests"))
         defaults.removePersistentDomain(forName: "PotionColorTests")
+        let codex = AppStorage(colorOf: .codex, store: defaults)
 
-        #expect(PotionColor.chosen(for: .codex, in: defaults) == .teal)
-        defaults.set(PotionColor.rose.rawValue, forKey: Tool.codex.colorKey)
-        #expect(PotionColor.chosen(for: .codex, in: defaults) == .rose)
-        #expect(PotionColor.chosen(for: .claude, in: defaults) == .amber)
+        #expect(codex.wrappedValue == .teal)
+        codex.wrappedValue = .rose
+        #expect(AppStorage(colorOf: .codex, store: defaults).wrappedValue == .rose)
+        #expect(AppStorage(colorOf: .claude, store: defaults).wrappedValue == .amber)
     }
 }
