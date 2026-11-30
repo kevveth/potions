@@ -18,6 +18,21 @@ if grep -rn 'Task\.yield()' PotionsTests --exclude=Waiting.swift; then
     exit 1
 fi
 
+# Doc comments on every type and member (.swiftlint.yml), the mechanical half of
+# CODING_STANDARDS.md's "Doc comments carry rules".
+if ! command -v swiftlint >/dev/null; then
+    echo "error: install SwiftLint (brew install swiftlint)" >&2
+    exit 1
+fi
+swiftlint lint --quiet --strict
+
+# Tests run in parallel, so a shared preferences suite lets one test's settings leak
+# into another. Each test takes its own from freshDefaults in PotionsTests/FreshDefaults.swift.
+if grep -rn 'UserDefaults(suiteName:\|UserDefaults\.standard' PotionsTests --exclude=FreshDefaults.swift; then
+    echo "error: get preferences from freshDefaults(for:) in PotionsTests/FreshDefaults.swift (lines above)" >&2
+    exit 1
+fi
+
 # The full log goes to build/test.log. Only failures and the result are printed.
 mkdir -p build
 status=0

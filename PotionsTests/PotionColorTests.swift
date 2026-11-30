@@ -51,8 +51,7 @@ struct PotionColorTests {
     }
 
     @Test func aSavedChoiceIsReadBackAndAMissingOneIsTheDefault() throws {
-        let defaults = try #require(UserDefaults(suiteName: "PotionColorTests"))
-        defaults.removePersistentDomain(forName: "PotionColorTests")
+        let defaults = try freshDefaults(for: "PotionColorTests")
         let codex = AppStorage(colorOf: .codex, store: defaults)
 
         #expect(codex.wrappedValue == .teal)
