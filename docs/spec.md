@@ -161,3 +161,7 @@ PotionsApp (MenuBarExtra)
 - Notarized distribution (needs an Apple Developer account, $99/year).
 - A 3D Potion (RealityKit with a Blender model).
 - Notifications, such as at a Refill or when a Potion turns Low. They need a permission prompt and a setting to turn them off.
+- More Tools, where the CLI can't report limits non-interactively (researched 2026-11-30, from third-party sources):
+  - Gemini CLI, Copilot CLI and Antigravity show limits only through interactive slash commands (`/stats`, `/usage`, `/credits`). Reading them would mean driving a TUI.
+  - Cursor and OpenCode expose no limits through their CLIs. The existing readers use stored credentials, which Potions never touches.
+  - Augment (#31) and Kiro (#32) look possible but report credit cycles, not 5h/7d Windows.
