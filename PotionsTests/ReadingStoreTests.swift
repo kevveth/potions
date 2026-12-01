@@ -113,13 +113,13 @@ struct ReadingStoreTests {
     }
 
     @Test(arguments: [
-        (2 * 3600 + 40 * 60, "en_US", "refills 3:40 PM"),
-        (2 * 3600 + 0.29, "en_US", "refills 3:00 PM"),
-        (2 * 3600 + 40, "en_US", "refills 3:01 PM"),
-        (11 * 3600 - 10, "en_US", "refills Tue 12:00 AM"),
-        (14 * 3600, "en_US", "refills Tue 3:00 AM"),
-        (6 * 86_400 + 2 * 3600, "en_US", "refills Sun 3:00 PM"),
-        (2 * 3600 + 40 * 60, "en_GB", "refills 15:40"),
+        (2 * 3600 + 40 * 60, "en_US", "7d · refills 3:40 PM"),
+        (2 * 3600 + 0.29, "en_US", "7d · refills 3:00 PM"),
+        (2 * 3600 + 40, "en_US", "7d · refills 3:01 PM"),
+        (11 * 3600 - 10, "en_US", "7d · refills Tue 12:00 AM"),
+        (14 * 3600, "en_US", "7d · refills Tue 3:00 AM"),
+        (6 * 86_400 + 2 * 3600, "en_US", "7d · refills Sun 3:00 PM"),
+        (2 * 3600 + 40 * 60, "en_GB", "7d · refills 15:40"),
     ] as [(TimeInterval, String, String)])
     func refillReadsAsARoundedLocalClockTime(
         seconds: TimeInterval, localeID: String, text: String
@@ -138,7 +138,7 @@ struct ReadingStoreTests {
         store.receive(reading(.codex, sevenDayRefillsIn: seconds))
 
         let potion = try #require(store.displayModel.potion(.codex, .sevenDay))
-        #expect(potion.refillText == text)
+        #expect(potion.windowDetail == text)
     }
 
     @Test(arguments: [(40.0, "60%"), (80.5, "19%"), (0, "100%")])
