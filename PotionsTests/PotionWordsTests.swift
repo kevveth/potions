@@ -37,10 +37,11 @@ struct PotionWordsTests {
 
         let potion = try #require(store.displayModel.potion(.claude, .fiveHour))
 
-        #expect(potion.windowDetail == "5h · refills in 2h 40m")
+        #expect(potion.windowDetail == "5h · refills 3:40 PM")
+        #expect(potion.refillText == "refills in 2h 40m")
         #expect(potion.headline == "42% left")
         #expect(potion.spokenLabel == "Claude 5h")
-        #expect(potion.spokenValue == "42% left, refills in 2h 40m, at 3:40 PM")
+        #expect(potion.spokenValue == "42% left, refills 3:40 PM, in 2h 40m")
     }
 
     @Test func aStalePotionAlsoSaysHowOldItsReadingIs() throws {
@@ -52,10 +53,10 @@ struct PotionWordsTests {
         let potion = try #require(store.displayModel.potion(.codex, .fiveHour))
 
         #expect(potion.spokenLabel == "Codex 5h")
-        #expect(potion.spokenValue == "42% left, refills in 2h 0m, at 3:40 PM, as of 40m ago")
+        #expect(potion.spokenValue == "42% left, refills 3:40 PM, in 2h 0m, as of 40m ago")
     }
 
-    @Test func aFullPotionSaysItIsFullWithoutACountdown() throws {
+    @Test func aFullPotionSaysItIsFullWithoutARefillTime() throws {
         let store = try makeStore()
         store.receive(Reading(tool: .claude, windows: [
             .fiveHour: WindowReading(percentUsed: 58, resetsAt: clock.now - 60),
@@ -64,6 +65,7 @@ struct PotionWordsTests {
         let potion = try #require(store.displayModel.potion(.claude, .fiveHour))
 
         #expect(potion.windowDetail == "5h")
+        #expect(potion.refillText == "full")
         #expect(potion.spokenValue == "100% left, full")
     }
 

@@ -32,8 +32,8 @@ struct PotionDisplay: Equatable, Sendable {
     /// the Potion is full, and the next reset time is unknown until the Tool is
     /// used and a new Reading arrives.
     var nextRefill: Date?
-    /// The time until the Refill, such as "refills in 2h 40m". Nil when the Potion is full.
-    var refillCountdown: String?
+    /// The time until the Refill, such as "2h 40m". Nil when the Potion is full.
+    var refillTimeLeft: String?
     /// The Refill's clock time, such as "3:40 PM". Nil when the Potion is full.
     var refillClock: String?
     /// Seconds from when the Reading was taken to the display's time.
@@ -57,21 +57,21 @@ struct PotionDisplay: Equatable, Sendable {
     /// What VoiceOver calls the Potion, such as "Claude 5h".
     var spokenLabel: String { "\(tool.name) \(window.shortName)" }
 
-    /// The popover's second line, such as "5h · refills in 2h 40m".
+    /// The popover's second line, such as "5h · refills 3:40 PM".
     var windowDetail: String {
-        [window.shortName, refillCountdown].compactMap { $0 }.joined(separator: " · ")
+        [window.shortName, refillClock.map { "refills \($0)" }].compactMap { $0 }.joined(separator: " · ")
     }
 
-    /// The Refill's clock time on hover, such as "refills 3:40 PM", or "full".
-    var refillText: String { refillClock.map { "refills \($0)" } ?? "full" }
+    /// The time until the Refill on hover, such as "refills in 2h 40m", or "full".
+    var refillText: String { refillTimeLeft.map { "refills in \($0)" } ?? "full" }
 
     /// What VoiceOver reads: the popover's text, minus the Window name that
-    /// `spokenLabel` already says, plus the Refill's clock time from the hover.
-    /// Such as "42% left, refills in 2h 40m, at 3:40 PM, as of 40m ago", or
+    /// `spokenLabel` already says, plus the time until the Refill from the hover.
+    /// Such as "42% left, refills 3:40 PM, in 2h 40m, as of 40m ago", or
     /// "100% left, full" when no Refill is ahead.
     var spokenValue: String {
-        let refill = refillCountdown.flatMap { countdown in
-            refillClock.map { "\(countdown), at \($0)" }
+        let refill = refillClock.flatMap { clock in
+            refillTimeLeft.map { "refills \(clock), in \($0)" }
         } ?? "full"
         return [headline, refill, staleText].compactMap { $0 }.joined(separator: ", ")
     }
@@ -86,8 +86,8 @@ struct PotionDisplay: Equatable, Sendable {
 }
 
 extension PotionDisplay {
-    /// Works out what one Window's Potion shows at `now`: its Level, the time to its
-    /// Refill, and whether its Reading is Stale. A Window whose Refill has passed shows full.
+    /// Works out what one Window's Potion shows at `now`: its Level, its Refill's
+    /// clock time and the time until then, and whether its Reading is Stale. A Window whose Refill has passed shows full.
     init(
         tool: Tool, window: Window, windowReading: WindowReading, takenAt: Date, now: Date,
         calendar: Calendar, locale: Locale
@@ -99,14 +99,14 @@ extension PotionDisplay {
             level = Level(percent: 100 - windowReading.percentUsed)
             nextRefill = resetsAt
             let minutes = Int(ceil(resetsAt.timeIntervalSince(now) / 60))
-            refillCountdown = "refills in \(Self.durationText(minutes: minutes))"
+            refillTimeLeft = Self.durationText(minutes: minutes)
             refillClock = Self.refillClock(
                 at: resetsAt, now: now, calendar: calendar, locale: locale
             )
         } else {
             // Refilled, or no Window running: full until the Tool is used again.
             level = .full
-            refillCountdown = nil
+            refillTimeLeft = nil
             refillClock = nil
         }
     }
