@@ -3,30 +3,32 @@ import SwiftUI
 /// Shows the Potions or setup steps, with a gear menu for settings and Quit.
 struct PopoverView: View {
     @Bindable var store: ReadingStore
+    /// Lets the menu-bar host detect opening when macOS reuses its popover window.
+    var onBecameVisible: (() -> Void)? = nil
     /// A preference, so it is remembered between launches.
     @AppStorage("popoverAppearance") private var appearance = PopoverAppearance.system
     /// The wave and bubbles move only while this is true, so the app doesn't
     /// redraw anything in the background.
-    @State private var isOpen = false
+    @State private var isOnScreen = false
     @State private var launchAtLogin = LaunchAtLogin()
     @State private var invalidCLIChoices: Set<Tool> = []
 
     var body: some View {
         VStack(spacing: 16) {
-            if store.displayModel.showsSetup {
+            switch store.popoverContent {
+            case .setup(let state):
                 SetupView(
-                    noToolShown: store.shownTools.isEmpty,
+                    state: state,
                     showTool: { store.setShown(true, for: $0) },
-                    checking: store.checkingForFirstReading, problems: store.checkProblems,
                     chooseCLI: chooseCLI, retry: { Task { await store.refresh() } },
                     tryDemo: { store.isDemoMode = true }
                 )
-            } else {
+            case .potions(let model):
                 HStack(alignment: .top, spacing: 24) {
                     ForEach(Tool.allCases, id: \.self) { tool in
-                        if !store.displayModel.hiddenTools.contains(tool) {
+                        if !model.hiddenTools.contains(tool) {
                             ToolPotionsView(
-                                tool: tool, model: store.displayModel, isAnimated: isOpen
+                                tool: tool, model: model, isAnimated: isOnScreen
                             )
                         }
                     }
@@ -45,17 +47,17 @@ struct PopoverView: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
-        .trackingWhetherOnScreen($isOpen)
+        .trackingWhetherOnScreen($isOnScreen)
         // The app's only windows are the popover and the floating window, so setting
         // the app's appearance changes just those.
         .onChange(of: appearance, initial: true) {
             NSApplication.shared.appearance = appearance.nsAppearance
         }
-        // Each time the popover opens. (`onAppear` can run only the first time.)
-        .onChange(of: isOpen) {
-            guard isOpen else { return }
+        // The menu-bar host uses visibility because onAppear can run only the first time.
+        .onChange(of: isOnScreen) {
+            guard isOnScreen else { return }
             launchAtLogin.refresh()
-            Task { await store.popoverOpened() }
+            onBecameVisible?()
         }
     }
 

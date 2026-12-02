@@ -5,9 +5,37 @@ import Observation
 @MainActor
 @Observable
 final class ReadingStore {
+    /// The complete content decision for the popover at one moment.
+    enum PopoverContent: Equatable {
+        /// Render the selected Tools' Potions.
+        case potions(DisplayModel)
+        /// Render setup, including first-check and latest-problem state.
+        case setup(SetupState)
+    }
+
+    /// The mutually exclusive setup screen outcomes.
+    enum SetupState: Equatable {
+        /// No Tool is selected.
+        case chooseTool
+        /// A shown Tool with a live source has yet to answer its first check.
+        case checking
+        /// There are no Potions or first checks pending. Show the latest problems, if any.
+        case problems([Tool: CheckProblem])
+    }
+
     /// What the popover and menu bar show, recomputed whenever a Reading arrives or
     /// time moves on.
     private(set) var displayModel = DisplayModel()
+
+    /// Chooses setup or Potions once, so views do not reconstruct this decision.
+    var popoverContent: PopoverContent {
+        if !displayModel.potions.isEmpty { return .potions(displayModel) }
+        if shownTools.isEmpty { return .setup(.chooseTool) }
+        if shownSources.contains(where: { checkProblems[$0.tool] == nil }) {
+            return .setup(.checking)
+        }
+        return .setup(.problems(checkProblems))
+    }
 
     /// Each Tool's problem from its latest answered check. It stays until a new
     /// result replaces it, so a check in progress doesn't hide it. Cleared when a
@@ -18,13 +46,7 @@ final class ReadingStore {
     /// no Potions, in Demo mode too.
     private(set) var shownTools: Set<Tool>
 
-    /// Whether the setup screen is showing while some shown live source's Tool
-    /// hasn't answered its first check yet.
-    var checkingForFirstReading: Bool {
-        displayModel.showsSetup && shownSources.contains { checkProblems[$0.tool] == nil }
-    }
-
-    /// Switching either way drops the current Readings and any running check, so
+    /// Switching either way drops the current Readings and any queued or running checks, so
     /// made-up and real ones never mix. Live checks pause in Demo mode, and start
     /// again as soon as it is switched off.
     var isDemoMode: Bool {
@@ -37,7 +59,7 @@ final class ReadingStore {
             tick()
             if hasStarted { restartDisplayLoop() }
             if !isDemoMode {
-                Task { await refresh() }
+                requestChecks()
             }
         }
     }
@@ -51,13 +73,9 @@ final class ReadingStore {
     private let locale: Locale
     /// Waits between steps of the loops. Tests pass one they release by hand.
     private let sleep: @Sendable (Duration) async throws -> Void
-    /// The check running for each Tool. A new request for that Tool waits for it
-    /// instead of starting another.
-    @ObservationIgnored private var runningChecks: [Tool: Task<Void, Never>] = [:]
-    /// Counts, per Tool, the checks discarded by switching Demo mode or changing the
-    /// CLI path, so a check that was running during one of those is ignored.
-    @ObservationIgnored private var discardedChecks: [Tool: Int] = [:]
-    @ObservationIgnored private var lastPopoverRefresh: Date?
+    /// The current queued or running check for each Tool. A new request reuses it.
+    @ObservationIgnored private var runningChecks: [Tool: (id: UUID, task: Task<Void, Never>)] = [:]
+    @ObservationIgnored private var lastWindowOpenRefresh: Date?
     /// Whether `start()` has been called, so that switching Demo mode restarts the
     /// display loop only once the app is running its loops.
     @ObservationIgnored private var hasStarted = false
@@ -97,20 +115,15 @@ final class ReadingStore {
     /// Checks each Tool's CLI for a new Reading, all Tools at once, and returns
     /// when they're done. Does nothing in Demo mode.
     func refresh() async {
-        guard !isDemoMode else { return }
-        await withTaskGroup(of: Void.self) { group in
-            for source in shownSources {
-                group.addTask { await self.check(source) }
-            }
-        }
+        for check in requestChecks() { await check.value }
     }
 
-    /// Refreshes, unless the popover last did so less than a minute ago.
-    func popoverOpened() async {
+    /// Refreshes when the popover or floating window opens. They share a one-minute throttle.
+    func windowOpened() async {
         guard !isDemoMode else { return }
         let now = clock()
-        if let lastPopoverRefresh, now.timeIntervalSince(lastPopoverRefresh) < 60 { return }
-        lastPopoverRefresh = now
+        if let lastWindowOpenRefresh, now.timeIntervalSince(lastWindowOpenRefresh) < 60 { return }
+        lastWindowOpenRefresh = now
         await refresh()
     }
 
@@ -124,7 +137,7 @@ final class ReadingStore {
     }
 
     /// Saves a CLI path for the Tool, or clears it with nil, then checks the Tool
-    /// again, discarding any check still running under the old path. Returns false,
+    /// again, discarding any queued or running check under the old path. Returns false,
     /// saving nothing, if the path isn't an executable file or the Tool has no live
     /// source to check it.
     func setCLIPath(_ path: String?, for tool: Tool) -> Bool {
@@ -134,9 +147,7 @@ final class ReadingStore {
         }
         guard saved else { return false }
         discardRunningCheck(for: tool)
-        if !isDemoMode, shownTools.contains(tool) {
-            Task { await check(source) }
-        }
+        requestCheck(source)
         return true
     }
 
@@ -155,8 +166,8 @@ final class ReadingStore {
         }
         savedShownTools.save(shownTools)
         tick()
-        if isShown, !isDemoMode, let source = liveSources.first(where: { $0.tool == tool }) {
-            Task { await check(source) }
+        if isShown, let source = liveSources.first(where: { $0.tool == tool }) {
+            requestCheck(source)
         }
     }
 
@@ -166,26 +177,33 @@ final class ReadingStore {
     }
 
     private func discardRunningCheck(for tool: Tool) {
-        discardedChecks[tool, default: 0] += 1
-        runningChecks[tool]?.cancel()
-        runningChecks[tool] = nil
+        runningChecks.removeValue(forKey: tool)?.task.cancel()
     }
 
-    /// Runs one check for the source's Tool, or waits for the one already running.
-    private func check(_ source: any LiveReadingSource) async {
+    /// Requests checks for all shown live Tools synchronously.
+    @discardableResult
+    private func requestChecks() -> [Task<Void, Never>] {
+        liveSources.compactMap(requestCheck)
+    }
+
+    /// Queues a check for a shown Tool in live mode, or returns its current check.
+    @discardableResult
+    private func requestCheck(_ source: any LiveReadingSource) -> Task<Void, Never>? {
         let tool = source.tool
+        guard !isDemoMode, shownTools.contains(tool) else { return nil }
         if let running = runningChecks[tool] {
-            return await running.value
+            return running.task
         }
-        let discarded = discardedChecks[tool]
+        let id = UUID()
         let running = Task {
+            guard self.runningChecks[tool]?.id == id else { return }
             let result = await source.check()
-            guard discardedChecks[tool] == discarded else { return }
-            runningChecks[tool] = nil
+            guard self.runningChecks[tool]?.id == id else { return }
+            self.runningChecks[tool] = nil
             apply(result, for: tool)
         }
-        runningChecks[tool] = running
-        await running.value
+        runningChecks[tool] = (id, running)
+        return running
     }
 
     private func apply(_ result: CheckResult, for tool: Tool) {
