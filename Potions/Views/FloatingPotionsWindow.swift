@@ -23,16 +23,18 @@ final class FloatingPotionsWindow: NSObject, NSWindowDelegate {
         self.frameName = frameName
     }
 
-    /// Whether the window is on screen now.
+    /// Whether the panel is open, including while another window covers it.
     var isOpen: Bool { panel?.isVisible ?? false }
 
-    /// Opens the window, or brings it forward if it's already open.
+    /// Opens the window and requests a Reading, or brings an open window forward.
     func show(store: ReadingStore) {
+        let wasOpen = isOpen
         let panel = panel ?? makePanel(store: store)
         self.panel = panel
         defaults.set(true, forKey: Self.isOpenKey)
         panel.orderFrontRegardless()
         panel.makeKey()
+        if !wasOpen { Task { await store.windowOpened() } }
     }
 
     /// Reopens the window at launch if it was open when the app last quit.
