@@ -219,7 +219,7 @@ extension ReadingStoreTests {
     @Test func theSetupStepsShowWhileNoToolHasAReading() {
         let store = makeStore()
 
-        #expect(store.displayModel.showsSetup)
+        #expect(store.popoverContent == .setup(.problems([:])))
     }
 
     @Test func aToolsPotionsReplaceTheSetupStepsAsSoonAsItHasAReading() {
@@ -227,13 +227,13 @@ extension ReadingStoreTests {
 
         store.receive(reading(.claude))
 
-        #expect(!store.displayModel.showsSetup)
+        #expect(store.popoverContent == .potions(store.displayModel))
         #expect(!store.displayModel.potions.isEmpty)
     }
 
     @Test func demoModeNeverShowsTheSetupSteps() {
         let store = ReadingStore(isDemoMode: true, clock: { clock.now })
 
-        #expect(!store.displayModel.showsSetup)
+        #expect(store.popoverContent == .potions(store.displayModel))
     }
 }

@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import Potions
 
-/// The floating window "Keep on screen" opens: at most one, and it reopens at launch
-/// only if it was open when the app quit.
+/// The floating window opens at most once, can restore at launch, and requests
+/// a Reading when it opens.
 @MainActor
 struct FloatingWindowTests {
     let defaults: UserDefaults
@@ -42,5 +42,40 @@ struct FloatingWindowTests {
         let afterClosing = FloatingPotionsWindow(defaults: defaults, frameName: nil)
         afterClosing.restore(store: store)
         #expect(!afterClosing.isOpen)
+    }
+
+    @Test func openingOrReopeningRequestsAReadingAndSharesThePopoverThrottle() async {
+        let clock = TestClock()
+        let runner = FakeProcessRunner(replies: [
+            "initialize": [CodexReply.initialized],
+            "account/rateLimits/read": [CodexReply.rateLimits(
+                primary: .init(usedPercent: 40, windowDurationMins: 300,
+                               resetsAt: Int(clock.now.timeIntervalSince1970) + 3600),
+                secondary: nil
+            )],
+        ])
+        let store = ReadingStore(isDemoMode: false, clock: { clock.now }, liveSources: [
+            CodexReadingSource(locator: FakeCLILocator(), runner: runner, pause: { _ in }),
+        ])
+        let window = FloatingPotionsWindow(defaults: defaults, frameName: nil)
+        defer { window.close() }
+
+        window.show(store: store)
+        await waitUntil { store.displayModel.potion(.codex, .fiveHour) != nil }
+        #expect(await runner.launches.count == 1)
+
+        clock.advance(by: 59)
+        await store.windowOpened()
+        #expect(await runner.launches.count == 1)
+
+        clock.advance(by: 1)
+        window.show(store: store)
+        await letOtherTasksRun()
+        #expect(await runner.launches.count == 1)
+
+        window.close()
+        window.show(store: store)
+        await runner.waitForLaunches(2)
+        #expect(await runner.launches.count == 2)
     }
 }

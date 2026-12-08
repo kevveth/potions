@@ -136,10 +136,9 @@ struct LiveCodexTests {
         let runner = codex()
         let store = makeStore(runner, locator: FakeCLILocator(finds: false))
 
-        #expect(store.checkingForFirstReading)
+        #expect(store.popoverContent == .setup(.checking))
         await store.refresh()
-        #expect(!store.checkingForFirstReading)
-        #expect(store.checkProblems[.codex] == .cliMissing)
+        #expect(store.popoverContent == .setup(.problems([.codex: .cliMissing])))
 
         #expect(store.displayModel.hiddenTools == [.claude, .codex])
         #expect(await runner.launches.isEmpty)
@@ -150,19 +149,19 @@ struct LiveCodexTests {
         await runner.setBehaviour(.timesOut)
         let store = makeStore(runner)
         await store.refresh()
-        #expect(store.checkProblems[.codex] == .failed)
+        #expect(store.popoverContent == .setup(.problems([.codex: .failed])))
 
         await runner.setBehaviour(.answers)
         await runner.holdNextLaunch()
         let second = Task { await store.refresh() }
         await runner.waitForLaunches(2)
 
-        #expect(!store.checkingForFirstReading)
-        #expect(store.checkProblems[.codex] == .failed)
+        #expect(store.popoverContent == .setup(.problems([.codex: .failed])))
 
         await runner.releaseHeldLaunch()
         await second.value
         #expect(store.checkProblems[.codex] == nil)
+        #expect(store.popoverContent == .potions(store.displayModel))
         #expect(try #require(store.displayModel.potion(.codex, .fiveHour)).level.percent == 60)
     }
 
@@ -209,7 +208,7 @@ struct LiveCodexTests {
 
         let timer = Task { await store.refresh() }
         await runner.waitForLaunches(1)
-        let popover = Task { await store.popoverOpened() }
+        let popover = Task { await store.windowOpened() }
         await letOtherTasksRun()
         await runner.releaseHeldLaunch()
         await timer.value
@@ -223,13 +222,13 @@ struct LiveCodexTests {
         let runner = codex()
         let store = makeStore(runner)
 
-        await store.popoverOpened()
+        await store.windowOpened()
         clock.advance(by: 59)
-        await store.popoverOpened()
+        await store.windowOpened()
         #expect(await runner.launches.count == 1)
 
         clock.advance(by: 1)
-        await store.popoverOpened()
+        await store.windowOpened()
         #expect(await runner.launches.count == 2)
     }
 
@@ -238,7 +237,7 @@ struct LiveCodexTests {
         let store = makeStore(runner, isDemoMode: true)
 
         await store.refresh()
-        await store.popoverOpened()
+        await store.windowOpened()
 
         #expect(await runner.launches.isEmpty)
     }

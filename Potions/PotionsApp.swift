@@ -41,7 +41,7 @@ struct PotionsApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            PopoverView(store: store)
+            PopoverView(store: store) { Task { await store.windowOpened() } }
         } label: {
             MenuBarLabel(store: store)
         }

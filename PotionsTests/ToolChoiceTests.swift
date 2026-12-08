@@ -48,7 +48,7 @@ struct ToolChoiceTests {
         #expect(store.displayModel.menuBarPotions.isEmpty)
 
         await store.refresh()
-        await store.popoverOpened()
+        await store.windowOpened()
         #expect(await runner.launches.count == 1)
         #expect(store.displayModel.potion(.codex, .fiveHour) == nil)
     }
@@ -68,6 +68,21 @@ struct ToolChoiceTests {
         #expect(store.checkProblems[.codex] == nil)
     }
 
+    @Test func hidingAToolAgainSkipsItsQueuedCheck() async {
+        let runner = codex()
+        let store = makeStore(runner)
+
+        // These mutations happen before the queued Show check gets a turn on the
+        // MainActor. The final Hide must invalidate that check before it launches.
+        store.setShown(false, for: .codex)
+        store.setShown(true, for: .codex)
+        store.setShown(false, for: .codex)
+        await letOtherTasksRun()
+
+        #expect(await runner.launches.isEmpty)
+        #expect(store.displayModel.potion(.codex, .fiveHour) == nil)
+    }
+
     @Test func withBothOffThePopoverAsksForAToolAndTurningOneOnChecksIt() async throws {
         let runner = codex()
         let store = makeStore(runner)
@@ -75,9 +90,8 @@ struct ToolChoiceTests {
         store.setShown(false, for: .codex)
 
         await store.refresh()
-        #expect(store.displayModel.showsSetup)
         #expect(store.shownTools.isEmpty)
-        #expect(!store.checkingForFirstReading)
+        #expect(store.popoverContent == .setup(.chooseTool))
         #expect(await runner.launches.isEmpty)
 
         store.setShown(true, for: .codex)
@@ -95,12 +109,11 @@ struct ToolChoiceTests {
         store.setShown(true, for: .codex)
         await runner.waitForLaunches(2)
         // Its old Reading went when it was hidden, so this is a first check again.
-        #expect(store.checkingForFirstReading)
-        #expect(store.displayModel.showsSetup)
+        #expect(store.popoverContent == .setup(.checking))
 
         await runner.releaseHeldLaunch()
         await waitUntil { store.displayModel.potion(.codex, .fiveHour) != nil }
-        #expect(!store.checkingForFirstReading)
+        #expect(store.popoverContent == .potions(store.displayModel))
     }
 
     @Test func aHiddenToolHasNoPotionsInDemoMode() {

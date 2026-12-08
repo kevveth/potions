@@ -17,9 +17,8 @@ struct PopoverRetryTests {
         let store = ReadingStore(isDemoMode: false, clock: { clock.now }, liveSources: [
             CodexReadingSource(locator: FakeCLILocator(), runner: runner, pause: { _ in }),
         ])
-        await store.popoverOpened()
-        #expect(store.checkProblems == [.codex: .failed])
-        #expect(store.displayModel.showsSetup)
+        await store.windowOpened()
+        #expect(store.popoverContent == .setup(.problems([.codex: .failed])))
 
         let host = NSHostingView(rootView: PopoverView(store: store))
         let window = NSWindow(contentRect: .zero, styleMask: .titled, backing: .buffered, defer: false)

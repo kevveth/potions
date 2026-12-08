@@ -3,18 +3,17 @@ import SwiftUI
 /// The first live check and the actions available when neither Tool has a Reading,
 /// or, when every Tool is turned off, a way to turn one back on.
 struct SetupView: View {
-    /// Every Tool is turned off, so there's nothing to check.
-    let noToolShown: Bool
+    /// The mutually exclusive setup outcome selected by the ReadingStore.
+    let state: ReadingStore.SetupState
     /// Turns a Tool back on, from the "Choose a Tool to show" screen.
     let showTool: (Tool) -> Void
-    let checking: Bool
-    let problems: [Tool: CheckProblem]
     let chooseCLI: (Tool) -> Void
     let retry: () -> Void
     let tryDemo: () -> Void
 
     var body: some View {
-        if noToolShown {
+        switch state {
+        case .chooseTool:
             VStack(alignment: .leading, spacing: 12) {
                 Text("Choose a Tool to show").font(.headline)
                 HStack {
@@ -24,30 +23,34 @@ struct SetupView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-            checkingOrProblems
+        case .checking:
+            checkingView
+        case .problems(let problems):
+            problemsView(problems)
         }
     }
 
-    private var checkingOrProblems: some View {
+    private var checkingView: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if checking {
-                HStack {
-                    ProgressView().controlSize(.small)
-                    Text("Checking for Readings…").font(.headline)
-                }
-            } else {
-                Text("No Readings yet").font(.headline)
-                ForEach(Tool.allCases, id: \.self) { tool in
-                    if let problem = problems[tool] {
-                        problemView(problem, for: tool)
-                    }
-                }
+            HStack {
+                ProgressView().controlSize(.small)
+                Text("Checking for Readings…").font(.headline)
             }
             HStack {
-                if !checking {
-                    Button("Retry", action: retry).keyboardShortcut("r")
-                }
+                Button("Try Demo mode", action: tryDemo)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func problemsView(_ problems: [Tool: CheckProblem]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("No Readings yet").font(.headline)
+            ForEach(Tool.allCases, id: \.self) { tool in
+                if let problem = problems[tool] { problemView(problem, for: tool) }
+            }
+            HStack {
+                Button("Retry", action: retry).keyboardShortcut("r")
                 Button("Try Demo mode", action: tryDemo)
             }
         }
