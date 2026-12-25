@@ -32,7 +32,6 @@ private struct MenuBarImage: View {
     let spokenText: String
     /// In points. As large as fits the shortest macOS menu bar with room to spare.
     private let potionSize = CGSize(width: 16, height: 20)
-    private let lineWidth: CGFloat = 1.5
 
     var body: some View {
         Image(nsImage: render())
@@ -67,31 +66,25 @@ private struct MenuBarImage: View {
 
     private func draw(onLightBar: Bool, scale: CGFloat) -> CGImage? {
         // Nearly as strong as the menu bar's own icons.
-        let glass = Color(white: onLightBar ? 0.2 : 0.9)
+        let emptyColor = Color(white: onLightBar ? 0.2 : 0.9)
         let content = HStack(spacing: 4) {
             if potions.isEmpty {
-                FlatPotionView(
-                    level: .empty, liquid: .clear, glass: glass, lineWidth: lineWidth, style: style
-                )
-                .frame(width: potionSize.width, height: potionSize.height)
+                FlatPotionView(level: .empty, color: emptyColor, emptyColor: emptyColor, style: style)
+                    .frame(width: potionSize.width, height: potionSize.height)
             }
             ForEach(potions, id: \.tool) { potion in
                 FlatPotionView(
                     level: potion.level,
-                    liquid: (colors[potion.tool] ?? potion.tool.defaultColor).liquid(
+                    color: (colors[potion.tool] ?? potion.tool.defaultColor).liquid(
                         isLow: potion.level.isLow, onLightBar: onLightBar
                     ),
-                    glass: glass,
-                    lineWidth: lineWidth,
+                    emptyColor: emptyColor,
                     style: style,
                     isStale: potion.isStale
                 )
                 .frame(width: potionSize.width, height: potionSize.height)
             }
         }
-        // Room for the outline, which is drawn half outside the bottle.
-        .padding(.horizontal, 1)
-        .padding(.vertical, 0.75)
 
         let renderer = ImageRenderer(content: content)
         renderer.scale = scale

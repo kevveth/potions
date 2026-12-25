@@ -44,8 +44,8 @@ struct PotionView: View {
             }
         } else {
             FlatPotionView(
-                level: level, liquid: color.liquid(isLow: level.isLow), glass: .secondary,
-                lineWidth: 2, style: style, isStale: isStale
+                level: level, color: color.liquid(isLow: level.isLow), emptyColor: .secondary,
+                style: style, isStale: isStale
             )
         }
     }
