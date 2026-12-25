@@ -122,10 +122,16 @@ import SwiftUI
             snapshot(PopoverView(store: demo), dark: dark, to: "\(dir)/popover-demo-\(look).png")
             snapshot(PopoverView(store: low), dark: dark, to: "\(dir)/popover-low-\(look).png")
             snapshot(PopoverView(store: stale), dark: dark, to: "\(dir)/popover-stale-\(look).png")
+            snapshot(FloatingPotionsView(store: demo), dark: dark, to: "\(dir)/floating-\(look).png")
+            snapshot(
+                FloatingPotionsView(store: low, showsLevels: true), dark: dark,
+                to: "\(dir)/floating-levels-\(look).png"
+            )
             snapshot(potionStates(style), dark: dark, to: "\(dir)/potions-\(look).png")
             snapshot(menuBar([demo, low, empty, stale]), dark: dark, to: "\(dir)/menubar-\(look).png")
         }
         snapshot(PopoverView(store: checking), dark: dark, to: "\(dir)/popover-checking-\(name).png")
+        snapshot(FloatingPotionsView(store: checking), dark: dark, to: "\(dir)/floating-checking-\(name).png")
         snapshot(PopoverView(store: empty), dark: dark, to: "\(dir)/popover-empty-\(name).png")
     }
 }

@@ -94,6 +94,35 @@ struct PotionMotionTests {
         #expect(abs(motion.lean) < 0.01 && !motion.isLively)
     }
 
+    /// Carries the bottle at a steady speed for a while.
+    private func carry(_ motion: inout PotionMotion, at speed: Double, seconds: Double) -> [Double] {
+        (0..<Int(seconds * 60)).map { _ in
+            motion.carry(at: SIMD2(speed, 0), for: 1 / 60)
+            motion.step(by: 1 / 60)
+            return motion.lean
+        }
+    }
+
+    @Test func aCarriedPotionTrailsThenSwingsForwardThenSettles() {
+        var motion = PotionMotion(level: Level(percent: 60))
+        let settingOff = carry(&motion, at: 6, seconds: 0.2)
+        #expect(settingOff.min() ?? 0 < -0.03)
+        // At a steady speed there's nothing left to swing it.
+        #expect(abs(carry(&motion, at: 6, seconds: 8).last ?? 1) < 0.01)
+        let stopping = carry(&motion, at: 0, seconds: 0.2)
+        #expect(stopping.max() ?? 0 > 0.03)
+        _ = carry(&motion, at: 0, seconds: 8)
+        #expect(!motion.isLively)
+    }
+
+    @Test func shakingAPotionHardNeverTipsItOver() {
+        var motion = PotionMotion(level: Level(percent: 60))
+        for shake in 0..<20 {
+            let leans = carry(&motion, at: shake.isMultiple(of: 2) ? 500 : -500, seconds: 0.28)
+            #expect(leans.allSatisfy { abs($0) < 0.42 })
+        }
+    }
+
     @Test func theEffectStandsStillWhileStale() {
         var motion = PotionMotion(level: Level(percent: 60))
         let time = motion.time

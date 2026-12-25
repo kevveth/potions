@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Testing
 @testable import Potions
 
@@ -77,5 +77,43 @@ struct FloatingWindowTests {
         window.show(store: store)
         await runner.waitForLaunches(2)
         #expect(await runner.launches.count == 2)
+    }
+
+    @Test func itNeverTakesTheKeyboard() throws {
+        let window = FloatingPotionsWindow(defaults: defaults, frameName: nil)
+        defer { window.close() }
+        window.show(store: ReadingStore(isDemoMode: true))
+        let panel = try #require(window.panel)
+        #expect(!panel.canBecomeKey)
+        #expect(panel.styleMask.contains(.nonactivatingPanel))
+    }
+
+    @Test func itResizesAroundThePotionsThatAreShown() async throws {
+        let store = ReadingStore(isDemoMode: true)
+        let window = FloatingPotionsWindow(defaults: defaults, frameName: nil)
+        defer { window.close() }
+        window.show(store: store)
+        let panel = try #require(window.panel)
+        await letOtherTasksRun()
+        let both = panel.frame
+        #expect(both.width > 200)
+
+        store.setShown(false, for: .codex)
+        await waitUntil { panel.frame.width < both.width }
+        #expect(abs(panel.frame.midX - both.midX) <= 1)
+        #expect(panel.frame.minY == both.minY)
+    }
+
+    @Test func aGrowingWindowStaysOnTheScreenItWasOn() {
+        let screen = NSRect(x: 0, y: 0, width: 1000, height: 800)
+        let corner = NSRect(x: 850, y: 0, width: 150, height: 100)
+        let size = CGSize(width: 300, height: 120)
+        let grown = FloatingPotionsWindow.frame(fitting: size, from: corner, on: screen)
+        #expect(grown == NSRect(x: 700, y: 0, width: 300, height: 120))
+
+        // Left partly off screen on purpose, it isn't pulled back.
+        let halfOff = corner.offsetBy(dx: 100, dy: 0)
+        let kept = FloatingPotionsWindow.frame(fitting: size, from: halfOff, on: screen)
+        #expect(kept.midX == halfOff.midX)
     }
 }

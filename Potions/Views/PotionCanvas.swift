@@ -18,6 +18,9 @@ struct PotionCanvas: NSViewRepresentable {
         var isStale: Bool
         /// While false, one still frame is drawn.
         var isAnimated: Bool
+        /// Whether a drag carries the whole window, which swings the Potions in it,
+        /// instead of tilting this one.
+        var dragMovesWindow = false
     }
 
     /// The canvas's height for each point of width. The bottle fills the square at the
@@ -49,7 +52,9 @@ struct PotionCanvas: NSViewRepresentable {
         private var link: CADisplayLink?
         private var lastFrame: CFTimeInterval?
         private var isDrawing = false
-        private var dragStart: CGFloat?
+        private var dragStart: NSPoint?
+        /// Where the window was at the last frame.
+        private var lastOrigin: NSPoint?
         private var hasDragged = false
 
         /// Sharper than any display's scale, because the shader doesn't smooth the edges
@@ -110,6 +115,7 @@ struct PotionCanvas: NSViewRepresentable {
             }
             guard link == nil else { return }
             lastFrame = nil
+            lastOrigin = nil
             let link = displayLink(target: self, selector: #selector(step))
             link.add(to: .main, forMode: .common)
             self.link = link
@@ -126,11 +132,23 @@ struct PotionCanvas: NSViewRepresentable {
             // A little early is fine: the next refresh would be later still.
             guard elapsed > interval * 0.9, !isDrawing, let target else { return }
             lastFrame = link.timestamp
+            if look.dragMovesWindow { swing(over: elapsed) }
             motion.step(by: elapsed, isStale: look.isStale)
             isDrawing = true
             renderer.draw(frame(for: target), into: target) { image in
                 Task { @MainActor in self.finish(image) }
             }
+        }
+
+        /// Every Potion in the window swings, whichever one is held.
+        private func swing(over elapsed: Double) {
+            guard let origin = window?.frame.origin else { return }
+            let last = lastOrigin ?? origin
+            lastOrigin = origin
+            let bottleWidth = bounds.width * PotionCanvas.bottle.width
+            guard bottleWidth > 0 else { return }
+            let distance = SIMD2(Double(origin.x - last.x), Double(origin.y - last.y))
+            motion.carry(at: distance / (bottleWidth * elapsed), for: elapsed)
         }
 
         private func finish(_ image: PotionImage) {
@@ -172,32 +190,49 @@ struct PotionCanvas: NSViewRepresentable {
         override func hitTest(_ point: NSPoint) -> NSView? {
             let side = bounds.width
             let bottle = PotionCanvas.bottle.applying(CGAffineTransform(scaleX: side, y: side))
-            guard look.isAnimated, bottle.contains(convert(point, from: superview)) else { return nil }
+            // A still Potion has nothing to slosh, but it can still carry its window.
+            guard look.isAnimated || look.dragMovesWindow, bottle.contains(convert(point, from: superview)) else { return nil }
             return self
         }
 
-        /// Dragging the bottle sloshes it, rather than moving the floating window.
+        /// The bottle handles its own drags, so that it can tell one from a tap.
         override var mouseDownCanMoveWindow: Bool { false }
 
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
         override func mouseDown(with event: NSEvent) {
-            dragStart = event.locationInWindow.x
+            dragStart = event.locationInWindow
             hasDragged = false
         }
 
         override func mouseDragged(with event: NSEvent) {
             guard let dragStart else { return }
-            let distance = event.locationInWindow.x - dragStart
+            if look.dragMovesWindow { return carryWindow(from: dragStart) }
+            let distance = event.locationInWindow.x - dragStart.x
             if abs(distance) > 3 { hasDragged = true }
             if hasDragged { motion.heldLean = min(max(distance / bounds.width * 1.3, -0.42), 0.42) }
+        }
+
+        /// Keeps the point that was picked up under the pointer. Uses the pointer's place on
+        /// screen, because its place in the window changes as the window follows it.
+        private func carryWindow(from start: NSPoint) {
+            guard let window else { return }
+            let pointer = NSEvent.mouseLocation
+            let origin = NSPoint(x: pointer.x - start.x, y: pointer.y - start.y)
+            let current = window.frame.origin
+            if hypot(origin.x - current.x, origin.y - current.y) > 3 { hasDragged = true }
+            if hasDragged { window.setFrameOrigin(origin) }
         }
 
         override func mouseUp(with event: NSEvent) {
             guard dragStart != nil else { return }
             dragStart = nil
             motion.heldLean = 0
-            if !hasDragged {
+            if hasDragged, look.dragMovesWindow, let window, !window.frameAutosaveName.isEmpty {
+                // macOS saves the position itself only when it did the dragging.
+                window.saveFrame(usingName: window.frameAutosaveName)
+            }
+            if !hasDragged, look.isAnimated {
                 motion.tap(onLeft: convert(event.locationInWindow, from: nil).x < bounds.midX)
             }
         }

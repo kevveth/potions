@@ -8,6 +8,8 @@ struct PopoverView: View {
     /// A preference, so it is remembered between launches.
     @AppStorage("popoverAppearance") private var appearance = PopoverAppearance.system
     @AppStorage(PotionStyle.preferenceKey) private var style = PotionStyle.standard
+    /// Saved by the floating window itself as it opens and closes.
+    @AppStorage(FloatingPotionsWindow.isOpenKey) private var isKeptOnScreen = false
     /// The Potions move only while this is true, so the app doesn't
     /// redraw anything in the background.
     @State private var isOnScreen = false
@@ -51,11 +53,7 @@ struct PopoverView: View {
                 .accessibilityHidden(true)
         }
         .trackingWhetherOnScreen($isOnScreen)
-        // The app's only windows are the popover and the floating window, so setting
-        // the app's appearance changes just those.
-        .onChange(of: appearance, initial: true) {
-            NSApplication.shared.appearance = appearance.nsAppearance
-        }
+        .applyingChosenAppearance()
         // The menu-bar host uses visibility because onAppear can run only the first time.
         .onChange(of: isOnScreen) {
             guard isOnScreen else { return }
@@ -88,7 +86,16 @@ struct PopoverView: View {
                 }
             }
 
-            Button("Keep on screen") { FloatingPotionsWindow.shared.show(store: store) }
+            Toggle("Keep on screen", isOn: Binding(
+                get: { isKeptOnScreen },
+                set: { isOn in
+                    if isOn {
+                        FloatingPotionsWindow.shared.show(store: store)
+                    } else {
+                        FloatingPotionsWindow.shared.close()
+                    }
+                }
+            ))
 
             Toggle("Demo mode", isOn: $store.isDemoMode)
             Toggle("Launch at login", isOn: Binding(
@@ -175,17 +182,6 @@ private struct ToolPotionsView: View {
     let model: DisplayModel
     let style: PotionStyle
     let isAnimated: Bool
-    @AppStorage private var color: PotionColor
-    @AppStorage private var effect: PotionEffect
-
-    init(tool: Tool, model: DisplayModel, style: PotionStyle, isAnimated: Bool) {
-        self.tool = tool
-        self.model = model
-        self.style = style
-        self.isAnimated = isAnimated
-        _color = AppStorage(colorOf: tool)
-        _effect = AppStorage(effectOf: style)
-    }
 
     var body: some View {
         VStack(spacing: 10) {
@@ -210,18 +206,7 @@ private struct ToolPotionsView: View {
     @ViewBuilder
     private func potion(_ window: Window) -> some View {
         if let potion = model.potion(tool, window) {
-            PotionView(
-                level: potion.level,
-                window: window,
-                color: color,
-                style: style,
-                effect: effect,
-                isStale: potion.isStale,
-                isAnimated: isAnimated
-            )
-            .accessibilityElement()
-            .accessibilityLabel(potion.spokenLabel)
-            .accessibilityValue(potion.spokenValue)
+            ToolPotionView(potion: potion, style: style, isAnimated: isAnimated)
         }
     }
 

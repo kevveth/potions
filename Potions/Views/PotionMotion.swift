@@ -26,6 +26,8 @@ struct PotionMotion: Sendable {
     /// The lean a drag is holding the bottle at.
     var heldLean = 0.0
 
+    /// How fast the bottle is being carried, smoothed, in bottle widths a second.
+    private var carriedSpeed = SIMD2<Double>.zero
     private var levelSpeed = 0.0
     private var leanSpeed = 0.0
     private var sloshSpeed = SIMD2<Double>.zero
@@ -81,6 +83,20 @@ struct PotionMotion: Sendable {
         turnSpeed += side * 2.6
         sloshSpeed += SIMD2(-side * 2.4, 1.1)
         ripple = 1
+    }
+
+    /// Swings the bottle as it's carried about: setting off leaves the top and the liquid
+    /// behind, and stopping throws them forward. A steady speed (to the right and up, in
+    /// bottle widths a second) changes nothing. Call it once a frame, at rest too.
+    mutating func carry(at speed: SIMD2<Double>, for seconds: Double) {
+        // Limited, so a flick can't tip the bottle out of its frame.
+        let limit = SIMD2(repeating: 12.0)
+        let speed = speed.clamped(lowerBound: -limit, upperBound: limit)
+        // Smoothed, because the pointer moves in steps.
+        let change = (speed - carriedSpeed) * min(1, seconds * 14)
+        carriedSpeed += change
+        leanSpeed -= change.x * 0.32
+        sloshSpeed += change * SIMD2(0.3, 0.1)
     }
 
     /// Moves on by one frame.

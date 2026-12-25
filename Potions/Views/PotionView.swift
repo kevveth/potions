@@ -23,6 +23,8 @@ struct PotionView: View {
     var isStale = false
     /// The Potion moves only while this is true; otherwise one still frame is drawn.
     var isAnimated = false
+    /// Whether a drag carries the whole window, instead of tilting this Potion.
+    var dragMovesWindow = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -34,7 +36,7 @@ struct PotionView: View {
                 PotionCanvas(renderer: renderer, look: PotionCanvas.Look(
                     shape: PotionShape(style: style, window: window), level: level, color: color,
                     effect: effect ?? style.effects[0], isStale: isStale,
-                    isAnimated: isAnimated && !reduceMotion
+                    isAnimated: isAnimated && !reduceMotion, dragMovesWindow: dragMovesWindow
                 ))
                 .frame(width: side, height: height)
                 .position(
