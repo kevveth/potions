@@ -31,7 +31,7 @@ private struct MenuBarImage: View {
     let style: PotionStyle
     let spokenText: String
     /// In points. As large as fits the shortest macOS menu bar with room to spare.
-    private let potionSize = CGSize(width: 16, height: 20)
+    private let potionSize = CGSize(width: 20, height: 20)
 
     var body: some View {
         Image(nsImage: render())

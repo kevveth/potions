@@ -16,7 +16,7 @@ struct FlatPotionView: View {
     var isStale = false
 
     /// The share of the frame's height that a full Potion's liquid covers.
-    private let fullHeight = 0.66
+    private let fullHeight = 0.69
     /// The least that shows while anything is left, so a Low Potion doesn't look empty.
     private let leastHeight = 0.125
 
@@ -52,7 +52,7 @@ struct FlatPotionView: View {
 private enum FlatShape: Shape {
     case round, faceted, stopper
 
-    static let size = CGSize(width: 16, height: 20)
+    static let size = CGSize(width: 20, height: 20)
 
     func path(in rect: CGRect) -> Path {
         drawn.applying(
@@ -64,22 +64,38 @@ private enum FlatShape: Shape {
     private var drawn: Path {
         switch self {
         case .round:
-            // A ball with a short neck.
-            var path = Path(ellipseIn: CGRect(x: 1, y: 5.8, width: 14, height: 14))
-            path.addRect(CGRect(x: 5.3, y: 4.3, width: 5.4, height: 4))
+            // Wide and full, on a flat base, so it doesn't look like a balloon.
+            var path = Path()
+            path.move(to: CGPoint(x: 6.8, y: 3))
+            path.addLine(to: CGPoint(x: 6.8, y: 5))
+            path.addCurve(
+                to: CGPoint(x: 0.3, y: 12.4),
+                control1: CGPoint(x: 3.2, y: 5.9), control2: CGPoint(x: 0.3, y: 8.5))
+            path.addCurve(
+                to: CGPoint(x: 7.6, y: 19.8),
+                control1: CGPoint(x: 0.3, y: 17), control2: CGPoint(x: 3.7, y: 19.8))
+            path.addLine(to: CGPoint(x: 12.4, y: 19.8))
+            path.addCurve(
+                to: CGPoint(x: 19.7, y: 12.4),
+                control1: CGPoint(x: 16.3, y: 19.8), control2: CGPoint(x: 19.7, y: 17))
+            path.addCurve(
+                to: CGPoint(x: 13.2, y: 5),
+                control1: CGPoint(x: 19.7, y: 8.5), control2: CGPoint(x: 16.8, y: 5.9))
+            path.addLine(to: CGPoint(x: 13.2, y: 3))
+            path.closeSubpath()
             return path
         case .faceted:
             var path = Path()
             path.addLines([
-                CGPoint(x: 5.3, y: 4.3), CGPoint(x: 10.7, y: 4.3), CGPoint(x: 10.7, y: 6.6),
-                CGPoint(x: 15, y: 11.4), CGPoint(x: 15, y: 15.2), CGPoint(x: 11.6, y: 19.8),
-                CGPoint(x: 4.4, y: 19.8), CGPoint(x: 1, y: 15.2), CGPoint(x: 1, y: 11.4),
-                CGPoint(x: 5.3, y: 6.6),
+                CGPoint(x: 6.8, y: 3), CGPoint(x: 13.2, y: 3), CGPoint(x: 13.2, y: 5.2),
+                CGPoint(x: 19.6, y: 10.6), CGPoint(x: 19.6, y: 14.8), CGPoint(x: 15.1, y: 19.8),
+                CGPoint(x: 4.9, y: 19.8), CGPoint(x: 0.4, y: 14.8), CGPoint(x: 0.4, y: 10.6),
+                CGPoint(x: 6.8, y: 5.2),
             ])
             path.closeSubpath()
             return path
         case .stopper:
-            return Path(roundedRect: CGRect(x: 4.1, y: 0.5, width: 7.8, height: 2.8), cornerRadius: 1.3)
+            return Path(roundedRect: CGRect(x: 5.5, y: 0.3, width: 9, height: 2.7), cornerRadius: 1.25)
         }
     }
 }
