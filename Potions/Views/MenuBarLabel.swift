@@ -6,11 +6,13 @@ struct MenuBarLabel: View {
     // One per Tool: AppStorage can't be made in a loop.
     @AppStorage(colorOf: .claude) private var claudeColor
     @AppStorage(colorOf: .codex) private var codexColor
+    @AppStorage(PotionStyle.preferenceKey) private var style = PotionStyle.standard
 
     var body: some View {
         MenuBarImage(
             potions: store.displayModel.menuBarPotions,
             colors: [.claude: claudeColor, .codex: codexColor],
+            style: style,
             spokenText: store.displayModel.menuBarSpokenText
         )
     }
@@ -25,6 +27,8 @@ private struct MenuBarImage: View {
     let potions: [MenuBarPotion]
     /// Each Tool's chosen colour preset.
     let colors: [Tool: PotionColor]
+    /// How the bottles look.
+    let style: PotionStyle
     let spokenText: String
     /// In points. As large as fits the shortest macOS menu bar with room to spare.
     private let potionSize = CGSize(width: 16, height: 20)
@@ -66,8 +70,10 @@ private struct MenuBarImage: View {
         let glass = Color(white: onLightBar ? 0.2 : 0.9)
         let content = HStack(spacing: 4) {
             if potions.isEmpty {
-                FlatPotionView(level: .empty, liquid: .clear, glass: glass, lineWidth: lineWidth)
-                    .frame(width: potionSize.width, height: potionSize.height)
+                FlatPotionView(
+                    level: .empty, liquid: .clear, glass: glass, lineWidth: lineWidth, style: style
+                )
+                .frame(width: potionSize.width, height: potionSize.height)
             }
             ForEach(potions, id: \.tool) { potion in
                 FlatPotionView(
@@ -77,6 +83,7 @@ private struct MenuBarImage: View {
                     ),
                     glass: glass,
                     lineWidth: lineWidth,
+                    style: style,
                     isStale: potion.isStale
                 )
                 .frame(width: potionSize.width, height: potionSize.height)

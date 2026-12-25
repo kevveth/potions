@@ -11,9 +11,6 @@ struct StopperPose: Equatable, Sendable {
     /// Toward the viewer.
     var z = 0.0
 
-    /// Lying on the ground beside the bottle.
-    static let onGround = StopperPose(x: -0.96, y: -1.90, tilt: -1.22, z: 0.72)
-
     static func + (a: Self, b: Self) -> Self {
         StopperPose(x: a.x + b.x, y: a.y + b.y, tilt: a.tilt + b.tilt, z: a.z + b.z)
     }
@@ -29,6 +26,8 @@ struct StopperPose: Equatable, Sendable {
 struct StopperTrip: Sendable {
     /// Whether the stopper is off the bottle, or on its way off.
     private(set) var isOut: Bool
+    /// Where it lies once it's off.
+    private let onGround: StopperPose
     /// How far along the trip is, in the paths' own time.
     private var time: Double
     /// Where the trip was joined, and how far off its path the stopper was then.
@@ -48,8 +47,9 @@ struct StopperTrip: Sendable {
     }
 
     /// Already settled, in the neck or on the ground.
-    init(isOut: Bool) {
+    init(isOut: Bool, onGround: StopperPose) {
         self.isOut = isOut
+        self.onGround = onGround
         time = Self.settledTime
     }
 
@@ -63,13 +63,13 @@ struct StopperTrip: Sendable {
         self.isOut = isOut
         let end = isOut ? Self.landTime : Self.seatTime
         func distance(_ time: Double) -> Double {
-            let pose = Self.path(isOut: isOut, at: time)
+            let pose = path(isOut: isOut, at: time)
             // Slightly prefers earlier points, so a full trip starts at its start.
             return hypot(pose.x - current.x, pose.y - current.y) + time * 0.001
         }
         start = stride(from: 0, to: end, by: 0.02).min { distance($0) < distance($1) } ?? 0
         time = start
-        offset = current + Self.path(isOut: isOut, at: start) * -1
+        offset = current + path(isOut: isOut, at: start) * -1
     }
 
     /// Moves on by one frame, and says if the stopper just left or reached the neck.
@@ -84,8 +84,8 @@ struct StopperTrip: Sendable {
 
     /// Where the stopper is now.
     var pose: StopperPose {
-        if isSettled { return isOut ? .onGround : StopperPose() }
-        return Self.path(isOut: isOut, at: time) + offset * (1 - Self.ease((time - start) / 0.4))
+        if isSettled { return isOut ? onGround : StopperPose() }
+        return path(isOut: isOut, at: time) + offset * (1 - Self.ease((time - start) / 0.4))
     }
 
     private static func ease(_ x: Double) -> Double {
@@ -93,66 +93,65 @@ struct StopperTrip: Sendable {
         return x * x * (3 - 2 * x)
     }
 
-    private static func path(isOut: Bool, at time: Double) -> StopperPose {
+    private func path(isOut: Bool, at time: Double) -> StopperPose {
         isOut ? wayOut(at: time) : wayBack(at: time)
     }
 
     /// Between just above the neck (0) and the ground (1).
-    private static func arc(_ along: Double) -> StopperPose {
-        let ground = StopperPose.onGround
+    private func arc(_ along: Double) -> StopperPose {
         let bulge = 0.2 * sin(.pi * along)
         return StopperPose(
-            x: ground.x * along - bulge * along,
-            y: 0.36 + 2 * along - 4.26 * along * along,
-            z: ground.z * along + bulge
+            x: onGround.x * along - bulge * along,
+            y: 0.36 + 2 * along - (2.36 - onGround.y) * along * along,
+            z: onGround.z * along + bulge
         )
     }
 
-    private static func wayOut(at time: Double) -> StopperPose {
+    private func wayOut(at time: Double) -> StopperPose {
         let landingTilt = -1.05
-        if time < popTime {
-            let k = time / popTime
+        if time < Self.popTime {
+            let k = time / Self.popTime
             return StopperPose(y: 0.36 * k * k, tilt: 0.05 * sin(k * 2 * .pi) * k)
         }
-        if time < landTime {
-            let along = (time - popTime) / (landTime - popTime)
+        if time < Self.landTime {
+            let along = (time - Self.popTime) / (Self.landTime - Self.popTime)
             var pose = arc(along)
             pose.x += 0.12 * along
-            pose.tilt = landingTilt * ease(along)
+            pose.tilt = landingTilt * Self.ease(along)
             return pose
         }
         // Two bounces and a little rock.
         func bounce(from start: Double, lasting length: Double, height: Double) -> Double {
-            let k = (time - landTime - start) / length
+            let k = (time - Self.landTime - start) / length
             return k > 0 && k < 1 ? height * 4 * k * (1 - k) : 0
         }
-        let since = time - landTime
-        let settled = ease(since / 0.5)
-        var pose = StopperPose.onGround
+        let since = time - Self.landTime
+        let settled = Self.ease(since / 0.5)
+        var pose = onGround
         pose.x += 0.12 * (1 - settled)
         pose.y += bounce(from: 0, lasting: 0.36, height: 0.20) + bounce(from: 0.36, lasting: 0.22, height: 0.06)
         pose.tilt = landingTilt + (pose.tilt - landingTilt) * settled - 0.24 * sin(since * 9) * exp(-since * 4)
         return pose
     }
 
-    private static func wayBack(at time: Double) -> StopperPose {
+    private func wayBack(at time: Double) -> StopperPose {
         let hopTime = 0.22, hoverTime = 1.25
         if time < hopTime {
             let k = sin(time / hopTime * .pi)
-            return .onGround + StopperPose(y: 0.05 * k, tilt: -0.14 * k)
+            return onGround + StopperPose(y: 0.05 * k, tilt: -0.14 * k)
         }
         if time < hoverTime {
             let k = (time - hopTime) / (hoverTime - hopTime)
-            let along = 1 - (k * 0.55 + ease(k) * 0.45)
+            let along = 1 - (k * 0.55 + Self.ease(k) * 0.45)
             var pose = arc(along)
-            pose.tilt = StopperPose.onGround.tilt * ease(along) + 0.16 * sin(.pi * k) * k
+            pose.tilt = onGround.tilt * Self.ease(along) + 0.16 * sin(.pi * k) * k
             return pose
         }
-        if time < seatTime {
-            let k = (time - hoverTime) / (seatTime - hoverTime)
+        if time < Self.seatTime {
+            let k = (time - hoverTime) / (Self.seatTime - hoverTime)
             return StopperPose(y: 0.36 * (1 - k * k), tilt: 0.03 * sin(k * 2 * .pi) * (1 - k))
         }
-        let since = time - seatTime
+        let since = time - Self.seatTime
         return StopperPose(y: -0.03 * sin(since * 16) * exp(-since * 7))
     }
 }

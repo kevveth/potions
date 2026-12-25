@@ -4,6 +4,11 @@ import Testing
 
 /// How a popover Potion moves between Levels, and what its stopper does.
 struct PotionMotionTests {
+    /// Every style's 5h and 7d bottle.
+    static let shapes = PotionStyle.allCases.flatMap { style in
+        Window.allCases.map { PotionShape(style: style, window: $0) }
+    }
+
     /// Steps at 60 frames a second, calling `check` after each one.
     private func run(
         _ motion: inout PotionMotion, seconds: Double, isStale: Bool = false,
@@ -35,19 +40,21 @@ struct PotionMotionTests {
         #expect(motion.shownPercent == 100)
     }
 
-    @Test func theStopperComesOffAnEmptyPotionInAboutASecond() {
-        var motion = PotionMotion(level: Level(percent: 10))
+    @Test(arguments: PotionMotionTests.shapes)
+    func theStopperComesOffAnEmptyPotionInAboutASecond(shape: PotionShape) {
+        var motion = PotionMotion(level: Level(percent: 10), shape: shape)
         motion.change(to: .empty)
         while !motion.isStopperOut { motion.step(by: 1 / 60) }
         run(&motion, seconds: 0.5)
-        #expect(motion.stopper != .onGround)
+        #expect(motion.stopper != shape.stopperOnGround)
         run(&motion, seconds: 1.5)
-        #expect(motion.stopper == .onGround)
+        #expect(motion.stopper == shape.stopperOnGround)
     }
 
-    @Test func theStopperWaitsForTheRefillThenReturns() {
-        var motion = PotionMotion(level: .empty)
-        #expect(motion.stopper == .onGround)
+    @Test(arguments: PotionMotionTests.shapes)
+    func theStopperWaitsForTheRefillThenReturns(shape: PotionShape) {
+        var motion = PotionMotion(level: .empty, shape: shape)
+        #expect(motion.stopper == shape.stopperOnGround)
         motion.change(to: .full)
         while motion.shownPercent < 100 {
             #expect(motion.isStopperOut)
@@ -58,8 +65,9 @@ struct PotionMotionTests {
         #expect(abs(motion.stopper.y) < 0.01 && motion.stopper.x == 0)
     }
 
-    @Test func theStopperNeverJumpsWhenItTurnsBackMidway() {
-        var motion = PotionMotion(level: Level(percent: 10))
+    @Test(arguments: PotionMotionTests.shapes)
+    func theStopperNeverJumpsWhenItTurnsBackMidway(shape: PotionShape) {
+        var motion = PotionMotion(level: Level(percent: 10), shape: shape)
         motion.change(to: .empty)
         while !motion.isStopperOut { motion.step(by: 1 / 60) }
         run(&motion, seconds: 0.45)
@@ -95,9 +103,10 @@ struct PotionMotionTests {
         #expect(motion.time > time)
     }
 
-    @Test func aHigherLevelStandsHigherInTheBottle() {
+    @Test(arguments: PotionMotionTests.shapes)
+    func aHigherLevelStandsHigherInTheBottle(shape: PotionShape) {
         let surfaces = stride(from: 0.0, through: 100, by: 5).map {
-            PotionMotion(level: Level(percent: $0)).surface
+            PotionMotion(level: Level(percent: $0), shape: shape).surface
         }
         #expect(zip(surfaces, surfaces.dropFirst()).allSatisfy { $0 < $1 })
     }

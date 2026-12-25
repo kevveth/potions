@@ -2,9 +2,11 @@ import Foundation
 
 /// How a popover Potion moves: its Level springing or pouring, its liquid sloshing, the
 /// bottle rocking, and the stopper leaving and coming back. Plain values stepped by the
-/// frame time, so it can be tested without drawing. Lengths are in `PotionShader`'s
-/// units, where the bottle is about 2 wide.
+/// frame time, so it can be tested without drawing. Lengths are in the shaders' units,
+/// where the 5h bottle is about 2 wide.
 struct PotionMotion: Sendable {
+    /// Which bottle is moving.
+    let shape: PotionShape
     /// The Level it's heading for.
     private(set) var level: Level
     /// The Level as drawn, which follows `level`.
@@ -34,11 +36,12 @@ struct PotionMotion: Sendable {
     private var trip: StopperTrip
 
     /// At rest at `level`.
-    init(level: Level) {
+    init(level: Level, shape: PotionShape = PotionShape()) {
+        self.shape = shape
         self.level = level
         shownPercent = level.percent
         lowness = level.isLow ? 1 : 0
-        trip = StopperTrip(isOut: level.readsZero)
+        trip = StopperTrip(isOut: level.readsZero, onGround: shape.stopperOnGround)
     }
 
     /// Whether the stopper is off, or on its way off, because the Potion is empty.
@@ -140,34 +143,6 @@ struct PotionMotion: Sendable {
         lift += ((isPouring && !trip.isOut ? 1 : 0) - lift) * min(1, dt * 3)
     }
 
-    /// The height of the liquid's surface that holds the shown share of the bottle's
-    /// volume, so half a Level looks like half the liquid.
-    var surface: Double {
-        let table = Self.surfaces
-        let upper = table.firstIndex { $0.percent >= shownPercent } ?? table.count - 1
-        guard upper > 0 else { return table[0].height }
-        let (a, b) = (table[upper - 1], table[upper])
-        return a.height + (b.height - a.height) * (shownPercent - a.percent) / (b.percent - a.percent)
-    }
-
-    /// The percentage of the liquid that lies below each height, from the inside of
-    /// `PotionShader`'s belly.
-    private static let surfaces: [(percent: Double, height: Double)] = {
-        let glass = 0.085
-        func radius(_ y: Double) -> Double {
-            max(0, min(
-                1 + ((y + 0.36) * 0.605 - glass) / 0.796,
-                1 - ((y + 0.36) * 0.170 + glass) / 0.985,
-                0.90 - ((y - 0.22) * 0.657 + glass) / 0.754
-            ))
-        }
-        let heights = Array(stride(from: -0.86 + glass * 1.25, through: 0.5, by: 0.01))
-        var volume = 0.0
-        let volumes = heights.map { height in
-            defer { volume += radius(height) * radius(height) }
-            return volume
-        }
-        let full = volumes[volumes.count - 1]
-        return zip(volumes, heights).map { ($0 / full * 100, $1) }
-    }()
+    /// The height of the liquid's surface.
+    var surface: Double { shape.surface(at: shownPercent) }
 }

@@ -6,6 +6,8 @@ import SwiftUI
 struct PotionCanvas: NSViewRepresentable {
     /// What to draw, apart from how it's moving.
     struct Look: Equatable {
+        /// Which bottle to draw.
+        var shape: PotionShape
         /// The Level to show.
         var level: Level
         /// The Tool's colour preset.
@@ -57,7 +59,7 @@ struct PotionCanvas: NSViewRepresentable {
         init(renderer: PotionRenderer, look: Look) {
             self.renderer = renderer
             self.look = look
-            motion = PotionMotion(level: look.level)
+            motion = PotionMotion(level: look.level, shape: look.shape)
             super.init(frame: .zero)
         }
 
@@ -65,11 +67,13 @@ struct PotionCanvas: NSViewRepresentable {
         required init?(coder: NSCoder) { fatalError("Not used from a nib") }
 
         private func lookChanged(from old: Look) {
-            if look.isAnimated {
+            if look.shape != old.shape {
+                motion = PotionMotion(level: look.level, shape: look.shape)
+            } else if look.isAnimated {
                 motion.change(to: look.level)
             } else if look.level != old.level {
                 // Nothing animates while the Potion is off screen: it jumps instead.
-                motion = PotionMotion(level: look.level)
+                motion = PotionMotion(level: look.level, shape: look.shape)
             }
             updateLink()
             if !look.isAnimated { drawStill() }

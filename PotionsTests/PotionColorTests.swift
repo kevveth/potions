@@ -22,11 +22,12 @@ struct PotionColorTests {
         }
     }
 
-    @Test func everyPresetHasItsOwnPopoverPalette() {
-        let palettes = PotionColor.allCases.map(\.palette) + [.low]
+    @Test(arguments: PotionStyle.allCases)
+    func everyPresetHasItsOwnPopoverPalette(style: PotionStyle) {
+        let palettes = PotionColor.allCases.map { $0.palette(style) } + [.low(style)]
         #expect(Set(palettes.map(\.colors)).count == palettes.count)
-        // The shader reads exactly eight.
-        #expect(palettes.allSatisfy { $0.colors.count == 8 })
+        // As many as the style's shader reads.
+        #expect(palettes.allSatisfy { $0.colors.count == (style == .smooth ? 4 : 8) })
     }
 
     @Test func eachPresetIsDeeperOnALightMenuBar() {

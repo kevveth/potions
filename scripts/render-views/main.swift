@@ -43,36 +43,51 @@ import SwiftUI
     return store
 }
 
-/// Full, Low, Stale and empty Potions at popover size, for each Tool's colour and then
-/// each effect, and every colour preset.
-@MainActor func potionStates() -> some View {
+/// One style's Potions at popover size: each Tool's 5h and 7d ones full, half used, Low,
+/// Stale and empty, then each effect, and every colour preset.
+@MainActor func potionStates(_ style: PotionStyle) -> some View {
     let states: [(Level, Bool)] = [
         (.full, false), (Level(percent: 55), false), (Level(percent: 12), false),
         (Level(percent: 60), true), (.empty, false),
     ]
     return VStack(spacing: 24) {
         ForEach(Tool.allCases, id: \.self) { tool in
-            HStack(spacing: 36) {
-                ForEach(states.indices, id: \.self) { index in
-                    PotionView(level: states[index].0, color: tool.defaultColor, isStale: states[index].1)
+            ForEach(Window.allCases, id: \.self) { window in
+                HStack(spacing: 36) {
+                    ForEach(states.indices, id: \.self) { index in
+                        PotionView(
+                            level: states[index].0, window: window, color: tool.defaultColor,
+                            style: style, isStale: states[index].1
+                        )
                         .frame(width: 76, height: 100)
+                    }
                 }
             }
         }
         HStack(spacing: 36) {
-            ForEach(PotionEffect.allCases, id: \.self) { effect in
-                PotionView(level: Level(percent: 80), color: .amber, effect: effect)
+            ForEach(style.effects, id: \.self) { effect in
+                PotionView(level: Level(percent: 80), color: .amber, style: style, effect: effect)
                     .frame(width: 76, height: 100)
             }
         }
         HStack(spacing: 20) {
             ForEach(PotionColor.allCases, id: \.self) { color in
-                PotionView(level: Level(percent: 70), color: color)
+                PotionView(level: Level(percent: 70), color: color, style: style)
                     .frame(width: 76, height: 100)
             }
         }
     }
     .padding(30)
+}
+
+/// These stores' menu-bar items side by side. The image picks its light- or dark-bar
+/// version from the window's appearance, as it does from the real menu bar.
+@MainActor func menuBar(_ stores: [ReadingStore]) -> some View {
+    HStack(spacing: 30) {
+        ForEach(stores.indices, id: \.self) { MenuBarLabel(store: stores[$0]) }
+    }
+    .padding(.horizontal, 12)
+    .frame(height: 24)
 }
 
 @MainActor func renderViews() async {
@@ -98,23 +113,20 @@ import SwiftUI
 
     for dark in [false, true] {
         let name = dark ? "dark" : "light"
-        snapshot(PopoverView(store: demo), dark: dark, to: "\(dir)/popover-demo-\(name).png")
-        snapshot(PopoverView(store: low), dark: dark, to: "\(dir)/popover-low-\(name).png")
+        for style in PotionStyle.allCases {
+            // For this run only: arguments aren't saved, and win over saved preferences.
+            UserDefaults.standard.setVolatileDomain(
+                [PotionStyle.preferenceKey: style.rawValue], forName: UserDefaults.argumentDomain
+            )
+            let look = "\(style.rawValue)-\(name)"
+            snapshot(PopoverView(store: demo), dark: dark, to: "\(dir)/popover-demo-\(look).png")
+            snapshot(PopoverView(store: low), dark: dark, to: "\(dir)/popover-low-\(look).png")
+            snapshot(PopoverView(store: stale), dark: dark, to: "\(dir)/popover-stale-\(look).png")
+            snapshot(potionStates(style), dark: dark, to: "\(dir)/potions-\(look).png")
+            snapshot(menuBar([demo, low, empty, stale]), dark: dark, to: "\(dir)/menubar-\(look).png")
+        }
         snapshot(PopoverView(store: checking), dark: dark, to: "\(dir)/popover-checking-\(name).png")
         snapshot(PopoverView(store: empty), dark: dark, to: "\(dir)/popover-empty-\(name).png")
-        snapshot(PopoverView(store: stale), dark: dark, to: "\(dir)/popover-stale-\(name).png")
-        snapshot(potionStates(), dark: dark, to: "\(dir)/potions-\(name).png")
-        // Demo, Low, no Readings and Stale Codex side by side. The image picks its light- or
-        // dark-bar version from this appearance, as it does from the real menu bar.
-        let bars = HStack(spacing: 30) {
-            MenuBarLabel(store: demo)
-            MenuBarLabel(store: low)
-            MenuBarLabel(store: empty)
-            MenuBarLabel(store: stale)
-        }
-        .padding(.horizontal, 12)
-        .frame(height: 24)
-        snapshot(bars, dark: dark, to: "\(dir)/menubar-\(name).png")
     }
 }
 

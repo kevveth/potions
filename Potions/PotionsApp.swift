@@ -13,7 +13,7 @@ struct PotionsApp: App {
         )
         store.start()
         _store = State(initialValue: store)
-        // Compiles the Potion shader now, so the first popover opens without a pause.
+        // Compiles the Potion shaders now, so the first popover opens without a pause.
         if !Self.isTesting {
             Task.detached(priority: .userInitiated) { _ = PotionRenderer.shared }
         }

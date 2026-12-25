@@ -11,6 +11,8 @@ It asks your own `claude` and `codex` CLIs for your limits. That runs no model, 
 
 Status: early. The app starts with Demo mode off and shows your real Claude and Codex usage. Turn on Demo mode in the gear menu to see made-up Readings instead.
 
+The gear menu also changes how the Potions look: a Style (Low poly or Smooth), an Effect inside the liquid, and a colour for each Tool.
+
 Free and open source under the [MIT License](LICENSE). Potions is an independent project, not affiliated with or endorsed by Anthropic or OpenAI.
 
 ## Install

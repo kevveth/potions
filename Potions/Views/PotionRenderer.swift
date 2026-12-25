@@ -3,14 +3,14 @@ import Foundation
 import Metal
 import OSLog
 
-/// Everything `PotionShader` needs to draw one frame of a popover Potion.
+/// Everything the shaders need to draw one frame of a popover Potion.
 struct PotionFrame: Sendable {
     /// In pixels. Taller than wide: the bottle fills a square at the bottom.
     var width: Int
     var height: Int
-    /// The Potion's Level, tilt and stopper at this moment.
+    /// The Potion's Level, tilt and stopper at this moment, and which bottle it is.
     var motion: PotionMotion
-    /// The Tool's colour preset, before Low changes it.
+    /// The Tool's colour preset, before Low or Stale changes it.
     var color: PotionColor
     /// What moves inside the liquid.
     var effect: PotionEffect
@@ -19,10 +19,20 @@ struct PotionFrame: Sendable {
     /// Whether it's drawn on a dark background.
     var isDark: Bool
 
+    /// How many colours the shader's `Potion` struct has room for.
+    private static let paletteSize = 8
+
+    private var palette: PotionPalette {
+        let style = motion.shape.style
+        if isStale, style == .smooth { return .smoothStale }
+        return color.palette(style).mixed(with: .low(style), by: motion.lowness)
+    }
+
     /// In the order of the shader's `Potion` struct.
     var values: [Float] {
         let stopper = motion.stopper
-        let palette = color.palette.mixed(with: .low, by: motion.lowness)
+        let colors = palette.colors
+        let unused = Array(repeating: SIMD3<Float>.zero, count: Self.paletteSize - colors.count)
         // The slope is the liquid's own, so a leaning bottle's liquid stays level.
         let slope = motion.slosh.x - tan(motion.lean)
         let numbers: [Double] = [
@@ -31,40 +41,45 @@ struct PotionFrame: Sendable {
             motion.shownPercent > 0.4 ? 1 : 0, motion.lean, isStale ? 0 : motion.lowness, motion.ripple,
         ]
         return [stopper.x, stopper.y, stopper.tilt, stopper.z].map { Float($0) }
-            + palette.colors.flatMap { [$0.x, $0.y, $0.z, 1] }
+            + (colors + unused).flatMap { [$0.x, $0.y, $0.z, 1] }
             + numbers.map { Float($0) }
-            + [effect.shaderIndex, Float(motion.turn), 0, 0]
+            + [effect.shaderIndex, Float(motion.turn), motion.shape.isTall ? 1 : 0, 0]
     }
 }
 
 /// Draws popover Potions with Metal into images, which any view can show and which the
 /// render scripts can capture.
 ///
-/// Unchecked because Metal's queue and pipeline are safe to use from any thread, but not
+/// Unchecked because Metal's queue and pipelines are safe to use from any thread, but not
 /// every SDK says so.
 final class PotionRenderer: @unchecked Sendable {
     /// Nil on a Mac without Metal, where `FlatPotionView` is drawn instead. The first use
-    /// compiles the shader, which takes a moment, so the app does that at launch.
+    /// compiles the shaders, which takes a moment, so the app does that at launch.
     static let shared = PotionRenderer()
 
     private let queue: any MTLCommandQueue
-    private let pipeline: any MTLRenderPipelineState
+    /// One per style.
+    private let pipelines: [PotionStyle: any MTLRenderPipelineState]
 
     private init?() {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else {
             return nil
         }
+        var pipelines: [PotionStyle: any MTLRenderPipelineState] = [:]
         do {
-            let library = try device.makeLibrary(source: PotionShader.source, options: nil)
-            let descriptor = MTLRenderPipelineDescriptor()
-            descriptor.vertexFunction = library.makeFunction(name: "potionVertex")
-            descriptor.fragmentFunction = library.makeFunction(name: "potionFragment")
-            descriptor.colorAttachments[0].pixelFormat = PotionTarget.pixelFormat
-            pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
+            for style in PotionStyle.allCases {
+                let library = try device.makeLibrary(source: PotionShader.source(for: style), options: nil)
+                let descriptor = MTLRenderPipelineDescriptor()
+                descriptor.vertexFunction = library.makeFunction(name: "potionVertex")
+                descriptor.fragmentFunction = library.makeFunction(name: "potionFragment")
+                descriptor.colorAttachments[0].pixelFormat = PotionTarget.pixelFormat
+                pipelines[style] = try device.makeRenderPipelineState(descriptor: descriptor)
+            }
         } catch {
-            Logger().error("Couldn't compile the Potion shader: \(error, privacy: .public)")
+            Logger().error("Couldn't compile the Potion shaders: \(error, privacy: .public)")
             return nil
         }
+        self.pipelines = pipelines
         self.queue = queue
     }
 
@@ -98,7 +113,8 @@ final class PotionRenderer: @unchecked Sendable {
         pass.colorAttachments[0].loadAction = .clear
         pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
         pass.colorAttachments[0].storeAction = .store
-        guard let commands = queue.makeCommandBuffer(),
+        guard let pipeline = pipelines[frame.motion.shape.style],
+              let commands = queue.makeCommandBuffer(),
               let encoder = commands.makeRenderCommandEncoder(descriptor: pass)
         else { return nil }
 
