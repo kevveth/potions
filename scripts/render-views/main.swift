@@ -43,32 +43,36 @@ import SwiftUI
     return store
 }
 
-/// Full, Low, Stale and empty Potions, as in the PotionView previews, at popover
-/// size and menu-bar size.
+/// Full, Low, Stale and empty Potions at popover size, for each Tool's colour and then
+/// each effect, and every colour preset.
 @MainActor func potionStates() -> some View {
     let states: [(Level, Bool)] = [
-        (.full, false), (Level(percent: 12), false), (Level(percent: 60), true), (.empty, false),
+        (.full, false), (Level(percent: 55), false), (Level(percent: 12), false),
+        (Level(percent: 60), true), (.empty, false),
     ]
-    return VStack(spacing: 12) {
-        HStack(spacing: 16) {
-            ForEach(states.indices, id: \.self) { index in
-                let (level, isStale) = states[index]
-                PotionView(level: level, liquid: Tool.claude.defaultColor.liquid(isLow: level.isLow),
-                           isStale: isStale)
+    return VStack(spacing: 24) {
+        ForEach(Tool.allCases, id: \.self) { tool in
+            HStack(spacing: 36) {
+                ForEach(states.indices, id: \.self) { index in
+                    PotionView(level: states[index].0, color: tool.defaultColor, isStale: states[index].1)
+                        .frame(width: 76, height: 100)
+                }
+            }
+        }
+        HStack(spacing: 36) {
+            ForEach(PotionEffect.allCases, id: \.self) { effect in
+                PotionView(level: Level(percent: 80), color: .amber, effect: effect)
                     .frame(width: 76, height: 100)
             }
         }
-        HStack(spacing: 16) {
-            ForEach(states.indices, id: \.self) { index in
-                let (level, isStale) = states[index]
-                PotionView(level: level, liquid: Tool.codex.defaultColor.liquid(isLow: level.isLow),
-                           lineWidth: 1.5, isStale: isStale)
-                    .frame(width: 16, height: 20)
-                    .frame(width: 76)
+        HStack(spacing: 20) {
+            ForEach(PotionColor.allCases, id: \.self) { color in
+                PotionView(level: Level(percent: 70), color: color)
+                    .frame(width: 76, height: 100)
             }
         }
     }
-    .padding(12)
+    .padding(30)
 }
 
 @MainActor func renderViews() async {

@@ -1,0 +1,104 @@
+import Foundation
+import Testing
+@testable import Potions
+
+/// How a popover Potion moves between Levels, and what its stopper does.
+struct PotionMotionTests {
+    /// Steps at 60 frames a second, calling `check` after each one.
+    private func run(
+        _ motion: inout PotionMotion, seconds: Double, isStale: Bool = false,
+        check: (PotionMotion) -> Void = { _ in }
+    ) {
+        for _ in 0..<Int(seconds * 60) {
+            motion.step(by: 1 / 60, isStale: isStale)
+            check(motion)
+        }
+    }
+
+    @Test func aFallingLevelSettlesAtTheNewOne() {
+        var motion = PotionMotion(level: Level(percent: 80))
+        motion.change(to: Level(percent: 45))
+        run(&motion, seconds: 5)
+        #expect(abs(motion.shownPercent - 45) < 0.1)
+        #expect(!motion.isStopperOut)
+        #expect(!motion.isLively)
+    }
+
+    @Test func aRefillOnlyRises() {
+        var motion = PotionMotion(level: Level(percent: 30))
+        motion.change(to: .full)
+        var last = motion.shownPercent
+        run(&motion, seconds: 4) { motion in
+            #expect(motion.shownPercent >= last)
+            last = motion.shownPercent
+        }
+        #expect(motion.shownPercent == 100)
+    }
+
+    @Test func theStopperComesOffAnEmptyPotionInAboutASecond() {
+        var motion = PotionMotion(level: Level(percent: 10))
+        motion.change(to: .empty)
+        while !motion.isStopperOut { motion.step(by: 1 / 60) }
+        run(&motion, seconds: 0.5)
+        #expect(motion.stopper != .onGround)
+        run(&motion, seconds: 1.5)
+        #expect(motion.stopper == .onGround)
+    }
+
+    @Test func theStopperWaitsForTheRefillThenReturns() {
+        var motion = PotionMotion(level: .empty)
+        #expect(motion.stopper == .onGround)
+        motion.change(to: .full)
+        while motion.shownPercent < 100 {
+            #expect(motion.isStopperOut)
+            motion.step(by: 1 / 60)
+        }
+        run(&motion, seconds: 4)
+        #expect(!motion.isStopperOut)
+        #expect(abs(motion.stopper.y) < 0.01 && motion.stopper.x == 0)
+    }
+
+    @Test func theStopperNeverJumpsWhenItTurnsBackMidway() {
+        var motion = PotionMotion(level: Level(percent: 10))
+        motion.change(to: .empty)
+        while !motion.isStopperOut { motion.step(by: 1 / 60) }
+        run(&motion, seconds: 0.45)
+        motion.change(to: Level(percent: 40))
+        var last = motion.stopper
+        run(&motion, seconds: 5) { motion in
+            #expect(hypot(motion.stopper.x - last.x, motion.stopper.y - last.y) < 0.3)
+            last = motion.stopper
+        }
+        #expect(!motion.isStopperOut)
+    }
+
+    @Test func aLowPotionsStopperStaysStill() {
+        var motion = PotionMotion(level: Level(percent: 12))
+        run(&motion, seconds: 3) { #expect($0.stopper == StopperPose()) }
+    }
+
+    @Test func aTapSloshesThenSettles() {
+        var motion = PotionMotion(level: Level(percent: 60))
+        motion.tap(onLeft: true)
+        run(&motion, seconds: 0.1)
+        #expect(motion.lean > 0.01 && motion.ripple > 0.5 && motion.isLively)
+        run(&motion, seconds: 8)
+        #expect(abs(motion.lean) < 0.01 && !motion.isLively)
+    }
+
+    @Test func theEffectStandsStillWhileStale() {
+        var motion = PotionMotion(level: Level(percent: 60))
+        let time = motion.time
+        run(&motion, seconds: 1, isStale: true)
+        #expect(motion.time == time)
+        run(&motion, seconds: 1)
+        #expect(motion.time > time)
+    }
+
+    @Test func aHigherLevelStandsHigherInTheBottle() {
+        let surfaces = stride(from: 0.0, through: 100, by: 5).map {
+            PotionMotion(level: Level(percent: $0)).surface
+        }
+        #expect(zip(surfaces, surfaces.dropFirst()).allSatisfy { $0 < $1 })
+    }
+}

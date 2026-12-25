@@ -18,7 +18,7 @@ enum Tool: CaseIterable, Sendable {
     private var facts: (name: String, cliName: String, defaultColor: PotionColor) {
         switch self {
         case .claude: ("Claude", "claude", .amber)
-        case .codex: ("Codex", "codex", .teal)
+        case .codex: ("Codex", "codex", .green)
         }
     }
 }

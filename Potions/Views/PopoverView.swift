@@ -7,7 +7,8 @@ struct PopoverView: View {
     var onBecameVisible: (() -> Void)? = nil
     /// A preference, so it is remembered between launches.
     @AppStorage("popoverAppearance") private var appearance = PopoverAppearance.system
-    /// The wave and bubbles move only while this is true, so the app doesn't
+    @AppStorage(PotionEffect.preferenceKey) private var effect = PotionEffect.aurora
+    /// The Potions move only while this is true, so the app doesn't
     /// redraw anything in the background.
     @State private var isOnScreen = false
     @State private var launchAtLogin = LaunchAtLogin()
@@ -65,6 +66,13 @@ struct PopoverView: View {
         Menu {
             Picker("Appearance", selection: $appearance) {
                 ForEach(PopoverAppearance.allCases, id: \.self) { choice in
+                    Text(choice.title).tag(choice)
+                }
+            }
+            .pickerStyle(.menu)
+
+            Picker("Effect", selection: $effect) {
+                ForEach(PotionEffect.allCases, id: \.self) { choice in
                     Text(choice.title).tag(choice)
                 }
             }
@@ -156,13 +164,14 @@ struct PopoverView: View {
     }
 }
 
-/// One Tool's Potions, the large 5h one in front of the smaller 7d one, with their
-/// details underneath.
+/// One Tool's Potions, the large 5h one beside the smaller 7d one, with their details
+/// underneath.
 private struct ToolPotionsView: View {
     let tool: Tool
     let model: DisplayModel
     let isAnimated: Bool
     @AppStorage private var color: PotionColor
+    @AppStorage(PotionEffect.preferenceKey) private var effect = PotionEffect.aurora
 
     init(tool: Tool, model: DisplayModel, isAnimated: Bool) {
         self.tool = tool
@@ -175,15 +184,15 @@ private struct ToolPotionsView: View {
         VStack(spacing: 10) {
             Text(tool.name).font(.headline)
 
-            ZStack(alignment: .bottomLeading) {
-                // Drawn first, so it sits behind.
-                potion(.sevenDay)
-                    .frame(width: 50, height: 66)
-                    .offset(x: 60, y: -8)
+            // Side by side, since you can see through the glass. The gap leaves room for
+            // the 7d Potion's stopper to lie on the ground.
+            HStack(alignment: .bottom, spacing: 6) {
                 potion(.fiveHour)
                     .frame(width: 76, height: 100)
+                potion(.sevenDay)
+                    .frame(width: 50, height: 66)
             }
-            .frame(width: 110, height: 100, alignment: .bottomLeading)
+            .frame(height: 100, alignment: .bottom)
 
             VStack(spacing: 6) {
                 details(.fiveHour)
@@ -198,9 +207,8 @@ private struct ToolPotionsView: View {
         if let potion = model.potion(tool, window) {
             PotionView(
                 level: potion.level,
-                liquid: color.liquid(isLow: potion.level.isLow),
-                // Only the front Potion needs to hide what is behind it.
-                backing: window == .fiveHour ? Color(nsColor: .windowBackgroundColor) : .clear,
+                color: color,
+                effect: effect,
                 isStale: potion.isStale,
                 isAnimated: isAnimated
             )

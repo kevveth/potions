@@ -19,8 +19,8 @@ struct MenuBarLabel: View {
 /// A menu-bar label only shows simple content such as an image, and template images
 /// lose their colour. So the Potions are drawn into a non-template image. SwiftUI
 /// can skip running `body` while `potions` is unchanged, but doesn't promise to.
-/// In Demo mode the Levels change on every tick anyway. The image is still: the
-/// flowing animation is for the popover only.
+/// In Demo mode the Levels change on every tick anyway. The Potions are flat
+/// and still: the 3D ones, their effects and their movement are for the popover only.
 private struct MenuBarImage: View {
     let potions: [MenuBarPotion]
     /// Each Tool's chosen colour preset.
@@ -66,11 +66,11 @@ private struct MenuBarImage: View {
         let glass = Color(white: onLightBar ? 0.2 : 0.9)
         let content = HStack(spacing: 4) {
             if potions.isEmpty {
-                PotionView(level: .empty, liquid: .clear, glass: glass, lineWidth: lineWidth)
+                FlatPotionView(level: .empty, liquid: .clear, glass: glass, lineWidth: lineWidth)
                     .frame(width: potionSize.width, height: potionSize.height)
             }
             ForEach(potions, id: \.tool) { potion in
-                PotionView(
+                FlatPotionView(
                     level: potion.level,
                     liquid: (colors[potion.tool] ?? potion.tool.defaultColor).liquid(
                         isLow: potion.level.isLow, onLightBar: onLightBar
