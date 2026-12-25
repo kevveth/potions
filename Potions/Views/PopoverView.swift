@@ -7,7 +7,8 @@ struct PopoverView: View {
     var onBecameVisible: (() -> Void)? = nil
     /// A preference, so it is remembered between launches.
     @AppStorage("popoverAppearance") private var appearance = PopoverAppearance.system
-    /// The wave and bubbles move only while this is true, so the app doesn't
+    @AppStorage(PotionStyle.preferenceKey) private var style = PotionStyle.standard
+    /// The Potions move only while this is true, so the app doesn't
     /// redraw anything in the background.
     @State private var isOnScreen = false
     @State private var launchAtLogin = LaunchAtLogin()
@@ -28,8 +29,10 @@ struct PopoverView: View {
                     ForEach(Tool.allCases, id: \.self) { tool in
                         if !model.hiddenTools.contains(tool) {
                             ToolPotionsView(
-                                tool: tool, model: model, isAnimated: isOnScreen
+                                tool: tool, model: model, style: style, isAnimated: isOnScreen
                             )
+                            // Each style has its own saved effect, read when the view is made.
+                            .id(style)
                         }
                     }
                 }
@@ -69,6 +72,15 @@ struct PopoverView: View {
                 }
             }
             .pickerStyle(.menu)
+
+            Picker("Style", selection: $style) {
+                ForEach(PotionStyle.allCases, id: \.self) { choice in
+                    Text(choice.title).tag(choice)
+                }
+            }
+            .pickerStyle(.menu)
+
+            PotionEffectPicker(style: style).id(style)
 
             Menu("Colours") {
                 ForEach(Tool.allCases, id: \.self) { tool in
@@ -156,34 +168,36 @@ struct PopoverView: View {
     }
 }
 
-/// One Tool's Potions, the large 5h one in front of the smaller 7d one, with their
-/// details underneath.
+/// One Tool's Potions, the large 5h one beside the narrower 7d one, with their details
+/// underneath.
 private struct ToolPotionsView: View {
     let tool: Tool
     let model: DisplayModel
+    let style: PotionStyle
     let isAnimated: Bool
     @AppStorage private var color: PotionColor
+    @AppStorage private var effect: PotionEffect
 
-    init(tool: Tool, model: DisplayModel, isAnimated: Bool) {
+    init(tool: Tool, model: DisplayModel, style: PotionStyle, isAnimated: Bool) {
         self.tool = tool
         self.model = model
+        self.style = style
         self.isAnimated = isAnimated
         _color = AppStorage(colorOf: tool)
+        _effect = AppStorage(effectOf: style)
     }
 
     var body: some View {
         VStack(spacing: 10) {
             Text(tool.name).font(.headline)
 
-            ZStack(alignment: .bottomLeading) {
-                // Drawn first, so it sits behind.
-                potion(.sevenDay)
-                    .frame(width: 50, height: 66)
-                    .offset(x: 60, y: -8)
-                potion(.fiveHour)
-                    .frame(width: 76, height: 100)
+            // Side by side, since you can see through the glass, and at one scale. The gap
+            // leaves room for the 7d Potion's stopper to lie on the ground.
+            HStack(spacing: 10) {
+                potion(.fiveHour).frame(width: 76)
+                potion(.sevenDay).frame(width: 56)
             }
-            .frame(width: 110, height: 100, alignment: .bottomLeading)
+            .frame(height: 100)
 
             VStack(spacing: 6) {
                 details(.fiveHour)
@@ -198,9 +212,10 @@ private struct ToolPotionsView: View {
         if let potion = model.potion(tool, window) {
             PotionView(
                 level: potion.level,
-                liquid: color.liquid(isLow: potion.level.isLow),
-                // Only the front Potion needs to hide what is behind it.
-                backing: window == .fiveHour ? Color(nsColor: .windowBackgroundColor) : .clear,
+                window: window,
+                color: color,
+                style: style,
+                effect: effect,
                 isStale: potion.isStale,
                 isAnimated: isAnimated
             )
@@ -229,6 +244,26 @@ private struct ToolPotionsView: View {
             .help(potion.refillText)
             .accessibilityHidden(true)
         }
+    }
+}
+
+/// The submenu of effects a style offers. The choice is saved as a preference.
+private struct PotionEffectPicker: View {
+    let style: PotionStyle
+    @AppStorage private var effect: PotionEffect
+
+    init(style: PotionStyle) {
+        self.style = style
+        _effect = AppStorage(effectOf: style)
+    }
+
+    var body: some View {
+        Picker("Effect", selection: $effect) {
+            ForEach(style.effects, id: \.self) { choice in
+                Text(choice.title).tag(choice)
+            }
+        }
+        .pickerStyle(.menu)
     }
 }
 

@@ -2,25 +2,32 @@ import SwiftUI
 import Testing
 @testable import Potions
 
-/// The colour presets a Tool's Potions can be drawn in, and each one's Low colour.
+/// The colour presets a Tool's Potions can be drawn in, and the one they share when Low.
 struct PotionColorTests {
-    @Test func theDefaultsAreAmberForClaudeAndTealForCodex() {
+    @Test func theDefaultsAreAmberForClaudeAndGreenForCodex() {
         #expect(Tool.claude.defaultColor == .amber)
-        #expect(Tool.codex.defaultColor == .teal)
+        #expect(Tool.codex.defaultColor == .green)
     }
 
     @Test func thereAreSixPresetsInMenuOrder() {
         #expect(PotionColor.allCases == [.amber, .teal, .rose, .green, .blue, .violet])
     }
 
-    @Test func eachPresetHasItsOwnLowColour() {
+    @Test func lowIsTheSameRedForEveryPreset() {
+        let red = Color(red: 0.91, green: 0.18, blue: 0.15)
         for preset in PotionColor.allCases {
-            #expect(preset.liquid(isLow: true) != preset.liquid(isLow: false), "\(preset)")
-            #expect(
-                preset.liquid(isLow: true, onLightBar: true) == preset.liquid(isLow: true),
-                "\(preset): Low reads the same on any menu bar"
-            )
+            #expect(preset.liquid(isLow: true) == red, "\(preset)")
+            #expect(preset.liquid(isLow: true, onLightBar: true) == red, "\(preset)")
+            #expect(preset.liquid(isLow: false) != red, "\(preset)")
         }
+    }
+
+    @Test(arguments: PotionStyle.allCases)
+    func everyPresetHasItsOwnPopoverPalette(style: PotionStyle) {
+        let palettes = PotionColor.allCases.map { $0.palette(style) } + [.low(style)]
+        #expect(Set(palettes.map(\.colors)).count == palettes.count)
+        // As many as the style's shader reads.
+        #expect(palettes.allSatisfy { $0.colors.count == (style == .smooth ? 4 : 8) })
     }
 
     @Test func eachPresetIsDeeperOnALightMenuBar() {
@@ -32,29 +39,11 @@ struct PotionColorTests {
         }
     }
 
-    @Test func amberAndVioletTurnRedAndTheOtherLowColoursDiffer() {
-        let red = Color(red: 0.91, green: 0.18, blue: 0.15)
-        #expect(PotionColor.amber.liquid(isLow: true) == red)
-        #expect(PotionColor.violet.liquid(isLow: true) == red)
-        let others = [PotionColor.teal, .rose, .green, .blue].map { $0.liquid(isLow: true) }
-        #expect(Set(others.map(\.description)).count == 4)
-        #expect(!others.contains(red))
-    }
-
-    @Test func amberAndTealKeepTheOriginalColours() {
-        #expect(PotionColor.amber.liquid(isLow: false) == Color(red: 0.98, green: 0.67, blue: 0.08))
-        #expect(PotionColor.amber.liquid(isLow: false, onLightBar: true) == Color(red: 0.85, green: 0.50, blue: 0.00))
-        #expect(PotionColor.amber.liquid(isLow: true) == Color(red: 0.91, green: 0.18, blue: 0.15))
-        #expect(PotionColor.teal.liquid(isLow: false) == Color(red: 0.10, green: 0.82, blue: 0.76))
-        #expect(PotionColor.teal.liquid(isLow: false, onLightBar: true) == Color(red: 0.00, green: 0.55, blue: 0.52))
-        #expect(PotionColor.teal.liquid(isLow: true) == Color(red: 0.58, green: 0.31, blue: 0.91))
-    }
-
     @Test func aSavedChoiceIsReadBackAndAMissingOneIsTheDefault() throws {
         let defaults = try freshDefaults(for: "PotionColorTests")
         let codex = AppStorage(colorOf: .codex, store: defaults)
 
-        #expect(codex.wrappedValue == .teal)
+        #expect(codex.wrappedValue == .green)
         codex.wrappedValue = .rose
         #expect(AppStorage(colorOf: .codex, store: defaults).wrappedValue == .rose)
         #expect(AppStorage(colorOf: .claude, store: defaults).wrappedValue == .amber)

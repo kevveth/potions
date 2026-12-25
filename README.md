@@ -4,12 +4,14 @@ A macOS menu-bar app that shows how much of your Claude and Codex usage limits i
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-dark.gif">
-  <img src="docs/images/demo-light.gif" alt="The Potions popover in Demo mode: Claude's 5h and 7d Potions in amber drain slowly while Codex's 5h Potion runs out, turns violet as it goes Low, then refills in teal. Each shows its Level left and the time it refills" width="360">
+  <img src="docs/images/demo-light.gif" alt="The Potions popover in Demo mode: Claude's 5h and 7d Potions in amber drain slowly while Codex's 5h Potion runs out, turns red as it goes Low, then refills in green. Each shows its Level left and the time it refills" width="360">
 </picture>
 
 It asks your own `claude` and `codex` CLIs for your limits. That runs no model, and Potions itself makes no network requests and saves no usage data.
 
 Status: early. The app starts with Demo mode off and shows your real Claude and Codex usage. Turn on Demo mode in the gear menu to see made-up Readings instead.
+
+The gear menu also changes how the Potions look: a Style (Low poly or Smooth), an Effect inside the liquid, and a colour for each Tool.
 
 Free and open source under the [MIT License](LICENSE). Potions is an independent project, not affiliated with or endorsed by Anthropic or OpenAI.
 
@@ -87,7 +89,7 @@ scripts/capture-windows.sh
 - The `claude` CLI (Claude Code), signed in with a Claude Pro, Max or Ultra plan, for the Claude Potions.
 - The `codex` CLI, signed in with ChatGPT, for the Codex Potions.
 
-You can have just one of the two. The other Tool's Potions are hidden. With neither, the menu bar shows one empty Potion outline, and the popover says "Checking for Readings…" during the first check, then names each Tool's problem (CLI missing, can't open it, signed out, no usage limits, or check failed) with Choose CLI…, Retry (⌘R) and Try Demo mode. You can also choose a CLI from the gear menu.
+You can have just one of the two. The other Tool's Potions are hidden. With neither, the menu bar shows one empty Potion, and the popover says "Checking for Readings…" during the first check, then names each Tool's problem (CLI missing, can't open it, signed out, no usage limits, or check failed) with Choose CLI…, Retry (⌘R) and Try Demo mode. You can also choose a CLI from the gear menu.
 
 The gear menu has a Launch at login toggle, off until you turn it on. It reads the system's setting each time the popover opens, so it follows System Settings > General > Login Items.
 

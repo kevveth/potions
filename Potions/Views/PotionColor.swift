@@ -2,20 +2,20 @@ import AppKit
 import SwiftUI
 
 /// A colour preset for a Tool's Potions, chosen in the gear menu's Colours submenu.
-/// Each preset brings its own Low colour, so a Low Potion always stands out from its
-/// usual colour. The raw value is what's saved as the preference.
+/// Low is the same red for every preset, so it always looks the same. The raw value is
+/// what's saved as the preference.
 enum PotionColor: String, CaseIterable {
     case amber, teal, rose, green, blue, violet
 
     /// As the Colours submenu shows it.
     var title: String { rawValue.capitalized }
 
-    /// The liquid's colour. On a light menu bar the usual colour is deeper, so it
+    /// The liquid's colour in the menu bar and the swatches. The popover's Potions use
+    /// `palette`. On a light menu bar the usual colour is deeper, so it
     /// doesn't wash out. Each bright colour is about as bright as the amber, so every
     /// preset reads equally well when tiny.
     func liquid(isLow: Bool, onLightBar: Bool = false) -> Color {
-        let shades = shades
-        if isLow { return shades.low }
+        if isLow { return Self.low }
         return onLightBar ? shades.deep : shades.bright
     }
 
@@ -32,40 +32,34 @@ enum PotionColor: String, CaseIterable {
         return image
     }
 
-    /// A preset's three colours: usual, usual on a light menu bar, and Low.
+    private static let low = Color(red: 0.91, green: 0.18, blue: 0.15)
+
+    /// A preset's two colours: usual, and usual on a light menu bar.
     private struct Shades {
         var bright: Color
         var deep: Color
-        var low: Color
     }
 
-    /// Amber and Violet turn red when Low, Teal violet, Rose crimson, Green orange and
-    /// Blue magenta.
     private var shades: Shades {
-        let red = Color(red: 0.91, green: 0.18, blue: 0.15)
-        return switch self {
+        switch self {
         case .amber: Shades(
             bright: Color(red: 0.98, green: 0.67, blue: 0.08),
-            deep: Color(red: 0.85, green: 0.50, blue: 0.00), low: red)
+            deep: Color(red: 0.85, green: 0.50, blue: 0.00))
         case .teal: Shades(
             bright: Color(red: 0.10, green: 0.82, blue: 0.76),
-            deep: Color(red: 0.00, green: 0.55, blue: 0.52),
-            low: Color(red: 0.58, green: 0.31, blue: 0.91))
+            deep: Color(red: 0.00, green: 0.55, blue: 0.52))
         case .rose: Shades(
             bright: Color(red: 0.98, green: 0.48, blue: 0.66),
-            deep: Color(red: 0.85, green: 0.25, blue: 0.47),
-            low: Color(red: 0.75, green: 0.05, blue: 0.20))
+            deep: Color(red: 0.85, green: 0.25, blue: 0.47))
         case .green: Shades(
-            bright: Color(red: 0.36, green: 0.85, blue: 0.33),
-            deep: Color(red: 0.15, green: 0.60, blue: 0.15),
-            low: Color(red: 0.98, green: 0.50, blue: 0.10))
+            bright: Color(red: 0.08, green: 0.85, blue: 0.56),
+            deep: Color(red: 0.02, green: 0.57, blue: 0.37))
         case .blue: Shades(
             bright: Color(red: 0.30, green: 0.62, blue: 1.00),
-            deep: Color(red: 0.10, green: 0.40, blue: 0.85),
-            low: Color(red: 0.88, green: 0.20, blue: 0.78))
+            deep: Color(red: 0.10, green: 0.40, blue: 0.85))
         case .violet: Shades(
             bright: Color(red: 0.69, green: 0.52, blue: 1.00),
-            deep: Color(red: 0.50, green: 0.30, blue: 0.88), low: red)
+            deep: Color(red: 0.50, green: 0.30, blue: 0.88))
         }
     }
 }

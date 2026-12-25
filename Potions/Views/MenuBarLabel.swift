@@ -6,11 +6,13 @@ struct MenuBarLabel: View {
     // One per Tool: AppStorage can't be made in a loop.
     @AppStorage(colorOf: .claude) private var claudeColor
     @AppStorage(colorOf: .codex) private var codexColor
+    @AppStorage(PotionStyle.preferenceKey) private var style = PotionStyle.standard
 
     var body: some View {
         MenuBarImage(
             potions: store.displayModel.menuBarPotions,
             colors: [.claude: claudeColor, .codex: codexColor],
+            style: style,
             spokenText: store.displayModel.menuBarSpokenText
         )
     }
@@ -19,16 +21,17 @@ struct MenuBarLabel: View {
 /// A menu-bar label only shows simple content such as an image, and template images
 /// lose their colour. So the Potions are drawn into a non-template image. SwiftUI
 /// can skip running `body` while `potions` is unchanged, but doesn't promise to.
-/// In Demo mode the Levels change on every tick anyway. The image is still: the
-/// flowing animation is for the popover only.
+/// In Demo mode the Levels change on every tick anyway. The Potions are flat
+/// and still: the 3D ones, their effects and their movement are for the popover only.
 private struct MenuBarImage: View {
     let potions: [MenuBarPotion]
     /// Each Tool's chosen colour preset.
     let colors: [Tool: PotionColor]
+    /// How the bottles look.
+    let style: PotionStyle
     let spokenText: String
     /// In points. As large as fits the shortest macOS menu bar with room to spare.
-    private let potionSize = CGSize(width: 16, height: 20)
-    private let lineWidth: CGFloat = 1.5
+    private let potionSize = CGSize(width: 20, height: 20)
 
     var body: some View {
         Image(nsImage: render())
@@ -63,28 +66,25 @@ private struct MenuBarImage: View {
 
     private func draw(onLightBar: Bool, scale: CGFloat) -> CGImage? {
         // Nearly as strong as the menu bar's own icons.
-        let glass = Color(white: onLightBar ? 0.2 : 0.9)
+        let emptyColor = Color(white: onLightBar ? 0.2 : 0.9)
         let content = HStack(spacing: 4) {
             if potions.isEmpty {
-                PotionView(level: .empty, liquid: .clear, glass: glass, lineWidth: lineWidth)
+                FlatPotionView(level: .empty, color: emptyColor, emptyColor: emptyColor, style: style)
                     .frame(width: potionSize.width, height: potionSize.height)
             }
             ForEach(potions, id: \.tool) { potion in
-                PotionView(
+                FlatPotionView(
                     level: potion.level,
-                    liquid: (colors[potion.tool] ?? potion.tool.defaultColor).liquid(
+                    color: (colors[potion.tool] ?? potion.tool.defaultColor).liquid(
                         isLow: potion.level.isLow, onLightBar: onLightBar
                     ),
-                    glass: glass,
-                    lineWidth: lineWidth,
+                    emptyColor: emptyColor,
+                    style: style,
                     isStale: potion.isStale
                 )
                 .frame(width: potionSize.width, height: potionSize.height)
             }
         }
-        // Room for the outline, which is drawn half outside the bottle.
-        .padding(.horizontal, 1)
-        .padding(.vertical, 0.75)
 
         let renderer = ImageRenderer(content: content)
         renderer.scale = scale
