@@ -17,3 +17,8 @@ jobs:
       - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)" && xcodebuild -version
       - run: command -v swiftlint || brew install swiftlint
       - run: scripts/check.sh
+      # TEMPORARY: prints the drawn views into the log so they can be looked at.
+      - if: always()
+        run: |
+          scripts/render-views.sh build/renders
+          cd build/renders && for f in menubar-smooth-light menubar-smooth-dark menubar-lowPoly-light menubar-lowPoly-dark popover-demo-smooth-light; do echo "@@IMG $f"; base64 -i $f.png | fold -w 4000; echo "@@END"; done
