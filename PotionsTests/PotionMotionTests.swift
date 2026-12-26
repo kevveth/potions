@@ -123,6 +123,41 @@ struct PotionMotionTests {
         }
     }
 
+    @Test func anIgnoredPotionComesToRestAndWakesAgain() {
+        var motion = PotionMotion(level: Level(percent: 60))
+        motion.isIgnored = true
+        run(&motion, seconds: 6)
+        #expect(motion.isResting)
+        let time = motion.time
+        run(&motion, seconds: 2)
+        #expect(motion.time == time)
+
+        motion.isIgnored = false
+        run(&motion, seconds: 1)
+        #expect(!motion.isResting && motion.pace > 0.9 && motion.time > time)
+    }
+
+    @Test(arguments: [0.0, 0.7, 1.9, 3.1])
+    func aLowPotionRestsWhereItsGlowIsBright(ignoredAfter seconds: Double) {
+        var motion = PotionMotion(level: Level(percent: 12))
+        run(&motion, seconds: seconds)
+        motion.isIgnored = true
+        run(&motion, seconds: 12)
+        #expect(motion.isResting)
+        #expect(sin(motion.time * 1.5) > 0.8)
+    }
+
+    @Test func aRestingPotionStillShowsANewLevel() {
+        var motion = PotionMotion(level: Level(percent: 60))
+        motion.isIgnored = true
+        run(&motion, seconds: 6)
+        motion.change(to: Level(percent: 12))
+        #expect(!motion.isResting)
+        run(&motion, seconds: 14)
+        #expect(motion.isResting && abs(motion.shownPercent - 12) < 0.2)
+        #expect(motion.lowness > 0.98 && sin(motion.time * 1.5) > 0.8)
+    }
+
     @Test func theEffectStandsStillWhileStale() {
         var motion = PotionMotion(level: Level(percent: 60))
         let time = motion.time

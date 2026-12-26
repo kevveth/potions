@@ -12,17 +12,18 @@ struct ToolPotionView: View {
     let style: PotionStyle
     /// Whether the Potion moves.
     let isAnimated: Bool
-    /// Whether a drag carries the whole window, instead of tilting this Potion.
-    var dragMovesWindow = false
+    /// Whether it's in the floating window, where a drag carries the whole window and the
+    /// Potion rests while the pointer is away.
+    var isFloating = false
     @AppStorage private var color: PotionColor
     @AppStorage private var effect: PotionEffect
 
     /// Reads the Tool's colour and the style's effect from the preferences.
-    init(potion: PotionDisplay, style: PotionStyle, isAnimated: Bool, dragMovesWindow: Bool = false) {
+    init(potion: PotionDisplay, style: PotionStyle, isAnimated: Bool, isFloating: Bool = false) {
         self.potion = potion
         self.style = style
         self.isAnimated = isAnimated
-        self.dragMovesWindow = dragMovesWindow
+        self.isFloating = isFloating
         _color = AppStorage(colorOf: potion.tool)
         _effect = AppStorage(effectOf: style)
     }
@@ -36,7 +37,7 @@ struct ToolPotionView: View {
             effect: effect,
             isStale: potion.isStale,
             isAnimated: isAnimated,
-            dragMovesWindow: dragMovesWindow
+            isFloating: isFloating
         )
         .accessibilityElement()
         .accessibilityLabel(potion.spokenLabel)

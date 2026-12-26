@@ -3,6 +3,10 @@ import SwiftUI
 /// What the floating window shows: the Potions and nothing else, on a clear background.
 /// Pointing at a Potion shows its Level beneath it.
 struct FloatingPotionsView: View {
+    /// Clear space round the Potions: room for a stopper to jump, or to lie beside its
+    /// Potion, and for a Potion to swing.
+    static let margins = EdgeInsets(top: 26, leading: 20, bottom: 4, trailing: 20)
+
     /// Where the Readings come from.
     let store: ReadingStore
     /// Shows every Level without pointing. For the render script.
@@ -41,11 +45,7 @@ struct FloatingPotionsView: View {
                     }
                 }
             }
-            // Room for a stopper to jump, or to lie beside its Potion, and for a Potion
-            // to swing.
-            .padding(.top, 26)
-            .padding(.horizontal, 20)
-            .padding(.bottom, 4)
+            .padding(Self.margins)
         case .setup(let state):
             // Without a word here, the window would be open and invisible.
             Text(message(for: state))
@@ -81,7 +81,7 @@ private struct FloatingPotionView: View {
     var body: some View {
         VStack(spacing: 6) {
             ToolPotionView(
-                potion: potion, style: style, isAnimated: isOnScreen, dragMovesWindow: true
+                potion: potion, style: style, isAnimated: isOnScreen, isFloating: true
             )
             .id(style)
             .frame(width: potion.window == .fiveHour ? 61 : 45, height: Self.height)

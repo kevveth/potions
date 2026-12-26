@@ -18,9 +18,9 @@ struct PotionCanvas: NSViewRepresentable {
         var isStale: Bool
         /// While false, one still frame is drawn.
         var isAnimated: Bool
-        /// Whether a drag carries the whole window, which swings the Potions in it,
-        /// instead of tilting this one.
-        var dragMovesWindow = false
+        /// Whether it's in the floating window. There, a drag carries the whole window,
+        /// which swings every Potion in it, and the Potion rests while the pointer is away.
+        var isFloating = false
     }
 
     /// The canvas's height for each point of width. The bottle fills the square at the
@@ -52,6 +52,9 @@ struct PotionCanvas: NSViewRepresentable {
         private var link: CADisplayLink?
         private var lastFrame: CFTimeInterval?
         private var isDrawing = false
+        /// Whether what's drawn is out of date, though nothing is moving.
+        private var needsFrame = false
+        private var pointerSpeed = PointerSpeed()
         private var dragStart: NSPoint?
         /// Where the window was at the last frame.
         private var lastOrigin: NSPoint?
@@ -60,6 +63,8 @@ struct PotionCanvas: NSViewRepresentable {
         /// Sharper than any display's scale, because the shader doesn't smooth the edges
         /// inside the bottle. Shrinking the image does.
         private static let pixelsPerPoint = 3.0
+        /// How near the floating window the pointer wakes its Potions, in points.
+        private static let wakingDistance = 60.0
 
         init(renderer: PotionRenderer, look: Look) {
             self.renderer = renderer
@@ -80,6 +85,7 @@ struct PotionCanvas: NSViewRepresentable {
                 // Nothing animates while the Potion is off screen: it jumps instead.
                 motion = PotionMotion(level: look.level, shape: look.shape)
             }
+            needsFrame = true
             updateLink()
             if !look.isAnimated { drawStill() }
         }
@@ -132,12 +138,27 @@ struct PotionCanvas: NSViewRepresentable {
             // A little early is fine: the next refresh would be later still.
             guard elapsed > interval * 0.9, !isDrawing, let target else { return }
             lastFrame = link.timestamp
-            if look.dragMovesWindow { swing(over: elapsed) }
+            if look.isFloating {
+                swing(over: elapsed)
+                motion.isIgnored = !isPointerNear
+            }
             motion.step(by: elapsed, isStale: look.isStale)
+            let isResting = motion.isResting
+            // At rest it only has to notice the pointer coming back.
+            let rate = isResting ? CAFrameRateRange(minimum: 8, maximum: 20, preferred: 15) : .default
+            if link.preferredFrameRateRange.preferred != rate.preferred { link.preferredFrameRateRange = rate }
+            guard !isResting || needsFrame else { return }
+            needsFrame = false
             isDrawing = true
             renderer.draw(frame(for: target), into: target) { image in
                 Task { @MainActor in self.finish(image) }
             }
+        }
+
+        private var isPointerNear: Bool {
+            guard let window else { return false }
+            let near = window.frame.insetBy(dx: -Self.wakingDistance, dy: -Self.wakingDistance)
+            return near.contains(NSEvent.mouseLocation)
         }
 
         /// Every Potion in the window swings, whichever one is held.
@@ -191,7 +212,7 @@ struct PotionCanvas: NSViewRepresentable {
             let side = bounds.width
             let bottle = PotionCanvas.bottle.applying(CGAffineTransform(scaleX: side, y: side))
             // A still Potion has nothing to slosh, but it can still carry its window.
-            guard look.isAnimated || look.dragMovesWindow, bottle.contains(convert(point, from: superview)) else { return nil }
+            guard look.isAnimated || look.isFloating, bottle.contains(convert(point, from: superview)) else { return nil }
             return self
         }
 
@@ -203,11 +224,12 @@ struct PotionCanvas: NSViewRepresentable {
         override func mouseDown(with event: NSEvent) {
             dragStart = event.locationInWindow
             hasDragged = false
+            pointerSpeed = PointerSpeed()
         }
 
         override func mouseDragged(with event: NSEvent) {
             guard let dragStart else { return }
-            if look.dragMovesWindow { return carryWindow(from: dragStart) }
+            if look.isFloating { return carryWindow(from: dragStart, at: event.timestamp) }
             let distance = event.locationInWindow.x - dragStart.x
             if abs(distance) > 3 { hasDragged = true }
             if hasDragged { motion.heldLean = min(max(distance / bounds.width * 1.3, -0.42), 0.42) }
@@ -215,9 +237,10 @@ struct PotionCanvas: NSViewRepresentable {
 
         /// Keeps the point that was picked up under the pointer. Uses the pointer's place on
         /// screen, because its place in the window changes as the window follows it.
-        private func carryWindow(from start: NSPoint) {
+        private func carryWindow(from start: NSPoint, at time: TimeInterval) {
             guard let window else { return }
             let pointer = NSEvent.mouseLocation
+            pointerSpeed.add(pointer, at: time)
             let origin = NSPoint(x: pointer.x - start.x, y: pointer.y - start.y)
             let current = window.frame.origin
             if hypot(origin.x - current.x, origin.y - current.y) > 3 { hasDragged = true }
@@ -228,9 +251,10 @@ struct PotionCanvas: NSViewRepresentable {
             guard dragStart != nil else { return }
             dragStart = nil
             motion.heldLean = 0
-            if hasDragged, look.dragMovesWindow, let window, !window.frameAutosaveName.isEmpty {
-                // macOS saves the position itself only when it did the dragging.
-                window.saveFrame(usingName: window.frameAutosaveName)
+            if hasDragged, look.isFloating, let panel = window as? FloatingPanel {
+                panel.savePosition()
+                // Not with Reduce Motion on.
+                if look.isAnimated { panel.throwAway(at: pointerSpeed.velocity(at: event.timestamp)) }
             }
             if !hasDragged, look.isAnimated {
                 motion.tap(onLeft: convert(event.locationInWindow, from: nil).x < bounds.midX)

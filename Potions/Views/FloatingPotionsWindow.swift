@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The floating window that "Keep on screen" opens: just the Potions, with no frame or
 /// background, above other windows on every Space, so they can stay in sight. Dragging a
-/// Potion carries the window, and a right-click has the way to close it. It never takes
+/// Potion carries the window, letting go in mid-swing throws it, and a right-click has the way to close it. It never takes
 /// the keyboard from the app being used. There is at most one.
 @MainActor
 final class FloatingPotionsWindow: NSObject, NSWindowDelegate {
@@ -15,7 +15,7 @@ final class FloatingPotionsWindow: NSObject, NSWindowDelegate {
     /// macOS saves the window's position under this name. Nil saves none (tests).
     private let frameName: String?
     /// The one window, made the first time it's shown and kept after it closes.
-    private(set) var panel: NSPanel?
+    private(set) var panel: FloatingPanel?
 
     /// `defaults` holds the saved "open" flag and `frameName` names the saved
     /// position. Tests pass their own defaults and no frame name.
@@ -53,7 +53,7 @@ final class FloatingPotionsWindow: NSObject, NSWindowDelegate {
         defaults.set(false, forKey: Self.isOpenKey)
     }
 
-    private func makePanel(store: ReadingStore) -> NSPanel {
+    private func makePanel(store: ReadingStore) -> FloatingPanel {
         let panel = FloatingPanel(
             contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered, defer: false
@@ -116,7 +116,9 @@ final class FloatingPotionsWindow: NSObject, NSWindowDelegate {
     private func fit(to size: CGSize) {
         guard let panel, size.width > 0, size.height > 0 else { return }
         let frame = Self.frame(fitting: size, from: panel.frame, on: panel.screen?.visibleFrame)
-        if frame != panel.frame { panel.setFrame(frame, display: true) }
+        guard frame != panel.frame else { return }
+        panel.stopGliding()
+        panel.setFrame(frame, display: true)
     }
 
     /// The frame of this size that keeps the Potions where they stand: the bottom edge and
@@ -132,16 +134,5 @@ final class FloatingPotionsWindow: NSObject, NSWindowDelegate {
             frame.origin.y = max(screen.minY, min(frame.minY, screen.maxY - frame.height))
         }
         return frame
-    }
-}
-
-/// Shows its menu on a right-click or Control-click anywhere on the Potions, before the
-/// views under the pointer can take the click.
-private final class FloatingPanel: NSPanel {
-    override func sendEvent(_ event: NSEvent) {
-        let isMenuClick = event.type == .rightMouseDown
-            || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
-        guard isMenuClick, let menu, let contentView else { return super.sendEvent(event) }
-        NSMenu.popUpContextMenu(menu, with: event, for: contentView)
     }
 }
