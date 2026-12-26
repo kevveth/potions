@@ -6,7 +6,7 @@ import Testing
 struct WindowGlideTests {
     private let screen = CGRect(x: 0, y: 0, width: 1400, height: 900)
 
-    private func glide(from origin: CGPoint, at velocity: CGVector) -> WindowGlide? {
+    private func thrown(from origin: CGPoint, at velocity: CGVector) -> WindowGlide? {
         let frame = CGRect(origin: origin, size: CGSize(width: 300, height: 130))
         return WindowGlide(
             frame: frame, potions: frame.insetBy(dx: 20, dy: 0), velocity: velocity, screen: screen
@@ -24,11 +24,11 @@ struct WindowGlideTests {
     }
 
     @Test func aSlowDropStaysWhereItWasPut() {
-        #expect(glide(from: CGPoint(x: 500, y: 300), at: CGVector(dx: 200, dy: 100)) == nil)
+        #expect(thrown(from: CGPoint(x: 500, y: 300), at: CGVector(dx: 200, dy: 100)) == nil)
     }
 
     @Test func aThrowGlidesOnAndStopsSoon() throws {
-        var glide = try #require(glide(from: CGPoint(x: 300, y: 300), at: CGVector(dx: 900, dy: 0)))
+        var glide = try #require(thrown(from: CGPoint(x: 300, y: 300), at: CGVector(dx: 900, dy: 0)))
         let places = run(&glide)
         #expect(places.count < 120)
         #expect((550...650).contains(glide.origin.x) && glide.origin.y == 300)
@@ -38,7 +38,7 @@ struct WindowGlideTests {
         CGVector(dx: 9000, dy: 0), CGVector(dx: -9000, dy: 0), CGVector(dx: 2000, dy: 9000), CGVector(dx: -5000, dy: -5000),
     ])
     func aHardThrowBouncesAndKeepsThePotionsOnTheScreen(velocity: CGVector) throws {
-        var glide = try #require(glide(from: CGPoint(x: 550, y: 380), at: velocity))
+        var glide = try #require(thrown(from: CGPoint(x: 550, y: 380), at: velocity))
         let places = run(&glide)
         #expect(glide.isOver)
         // The window's clear sides, 20 points each, may leave the screen.
@@ -49,7 +49,7 @@ struct WindowGlideTests {
     }
 
     @Test func letGoBeyondTheEdgeItNeverJumps() throws {
-        var glide = try #require(glide(from: CGPoint(x: 1250, y: 300), at: CGVector(dx: 1000, dy: 0)))
+        var glide = try #require(thrown(from: CGPoint(x: 1250, y: 300), at: CGVector(dx: 1000, dy: 0)))
         var last = glide.origin
         for place in run(&glide) {
             #expect(abs(place.x - last.x) < 30)
