@@ -26,6 +26,15 @@ struct PotionMotion: Sendable {
     /// The lean a drag is holding the bottle at.
     var heldLean = 0.0
 
+    /// How fast the bottle is being carried, smoothed, in bottle widths a second.
+    private var carriedSpeed = SIMD2<Double>.zero
+    /// While true, the ambient movement slows to a stop, so an ignored Potion doesn't
+    /// distract. A new Level still shows.
+    var isIgnored = false
+    /// The ambient movement's speed, from 0 (stopped) to 1.
+    private(set) var pace = 1.0
+    /// Whether it's slowing down, or has stopped.
+    private var isSettling = false
     private var levelSpeed = 0.0
     private var leanSpeed = 0.0
     private var sloshSpeed = SIMD2<Double>.zero
@@ -63,6 +72,11 @@ struct PotionMotion: Sendable {
             || abs(slosh.x) + abs(slosh.y) > 0.01 || ripple > 0.05 || abs(turnSpeed) > 0.05
     }
 
+    /// Whether nothing at all is moving, so there's no need to draw.
+    var isResting: Bool {
+        pace == 0 && !isLively && abs((level.isLow ? 1 : 0) - lowness) < 0.01
+    }
+
     /// Heads for a new Level. A fall springs down. A rise pours in, because usage within
     /// a Window only grows, so a Level rises only when its Window has refilled.
     mutating func change(to new: Level) {
@@ -72,6 +86,8 @@ struct PotionMotion: Sendable {
         sloshSpeed.x += min(max(change * 0.035, -1.6), 1.6)
         sloshSpeed.y += min(max(change * 0.02, -0.8), 0.8)
         level = new
+        // If it's Low now, it has to stop again where its glow is bright.
+        isSettling = false
     }
 
     /// Rocks the bottle, away from the side that was tapped.
@@ -83,11 +99,26 @@ struct PotionMotion: Sendable {
         ripple = 1
     }
 
+    /// Swings the bottle as it's carried about: setting off leaves the top and the liquid
+    /// behind, and stopping throws them forward. A steady speed (to the right and up, in
+    /// bottle widths a second) changes nothing. Call it once a frame, at rest too.
+    mutating func carry(at speed: SIMD2<Double>, for seconds: Double) {
+        // Limited, so a flick can't tip the bottle out of its frame.
+        let limit = SIMD2(repeating: 12.0)
+        let speed = speed.clamped(lowerBound: -limit, upperBound: limit)
+        // Smoothed, because the pointer moves in steps.
+        let change = (speed - carriedSpeed) * min(1, seconds * 14)
+        carriedSpeed += change
+        leanSpeed -= change.x * 0.32
+        sloshSpeed += change * SIMD2(0.3, 0.1)
+    }
+
     /// Moves on by one frame.
     mutating func step(by seconds: Double, isStale: Bool = false) {
         // A long gap, such as after sleep, must not throw the springs.
         let dt = min(seconds, 0.034)
-        if !isStale { time += dt }
+        stepPace(dt)
+        if !isStale { time += dt * pace }
         stepLevel(dt)
         stepLiquid(dt)
         stepStopper(dt)
@@ -97,6 +128,24 @@ struct PotionMotion: Sendable {
         ripple *= exp(-dt * 2.1)
         turnSpeed *= exp(-dt * 1.8)
         turn += turnSpeed * dt
+    }
+
+    private mutating func stepPace(_ dt: Double) {
+        let slowing = 1.2
+        if !isIgnored {
+            isSettling = false
+        } else if !isSettling {
+            // The shaders make a Low Potion's glow follow sin(time * 1.5). It must not stop
+            // where that's dim, so it starts slowing when it will come to rest at the
+            // brightest point, 1 / slowing later.
+            isSettling = !level.isLow || cos((time + 1 / slowing) * 1.5 - .pi / 2) > 0.95
+        }
+        if isSettling {
+            pace -= pace * min(1, dt * slowing)
+            if pace < 0.01 { pace = 0 }
+        } else {
+            pace += (1 - pace) * min(1, dt * 5)
+        }
     }
 
     private mutating func stepLevel(_ dt: Double) {
