@@ -114,7 +114,8 @@ struct LiveClaudeTests {
         #expect(fiveHour.level == .full)
         #expect(fiveHour.nextRefill == nil)
         #expect(fiveHour.refillText == "full")
-        #expect(store.displayModel.menuBarPotions.first?.level == .full)
+        // The menu bar shows the lower of the two.
+        #expect(store.displayModel.menuBarPotions.first?.window == .sevenDay)
         #expect(try #require(store.displayModel.potion(.claude, .sevenDay)).level.percent == 70)
     }
 

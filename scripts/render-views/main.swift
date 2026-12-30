@@ -2,15 +2,25 @@
 // checked without opening the menu bar. Run through scripts/render-views.sh.
 import SwiftUI
 
+/// Draws as on a Retina display, so text is sharp from a Mac without one too.
+final class RetinaWindow: NSWindow {
+    override var backingScaleFactor: CGFloat { 2 }
+}
+
 @MainActor func snapshot<V: View>(_ view: V, dark: Bool, to path: String) {
     let host = NSHostingView(rootView: view.background(Color(nsColor: .windowBackgroundColor)))
-    let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
+    let window = RetinaWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
     window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
     window.contentView = host
     window.setContentSize(host.fittingSize)
     host.layoutSubtreeIfNeeded()
     RunLoop.main.run(until: Date() + 0.3)
-    let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
+    let rep = NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: Int(host.bounds.width * 2), pixelsHigh: Int(host.bounds.height * 2),
+        bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+        colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+    )!
+    rep.size = host.bounds.size
     host.cacheDisplay(in: host.bounds, to: rep)
     try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
     print(path)
@@ -40,6 +50,15 @@ import SwiftUI
     }
     now += 1
     store.tick()
+    return store
+}
+
+/// Codex on a plan with no 5h limit, such as ChatGPT Pro: only a 7d Window.
+@MainActor func weeklyStore() -> ReadingStore {
+    let store = ReadingStore(isDemoMode: false)
+    store.receive(Reading(tool: .codex, windows: [
+        .sevenDay: WindowReading(percentUsed: 30, resetsAt: Date() + 3 * 86_400),
+    ], takenAt: Date()))
     return store
 }
 
@@ -110,6 +129,7 @@ import SwiftUI
     let empty = ReadingStore(isDemoMode: false, liveSources: sources)
     await empty.refresh()
     let stale = staleStore()
+    let weekly = weeklyStore()
 
     for dark in [false, true] {
         let name = dark ? "dark" : "light"
@@ -122,13 +142,14 @@ import SwiftUI
             snapshot(PopoverView(store: demo), dark: dark, to: "\(dir)/popover-demo-\(look).png")
             snapshot(PopoverView(store: low), dark: dark, to: "\(dir)/popover-low-\(look).png")
             snapshot(PopoverView(store: stale), dark: dark, to: "\(dir)/popover-stale-\(look).png")
+            snapshot(PopoverView(store: weekly), dark: dark, to: "\(dir)/popover-weekly-\(look).png")
             snapshot(FloatingPotionsView(store: demo), dark: dark, to: "\(dir)/floating-\(look).png")
             snapshot(
                 FloatingPotionsView(store: low, showsLevels: true), dark: dark,
                 to: "\(dir)/floating-levels-\(look).png"
             )
             snapshot(potionStates(style), dark: dark, to: "\(dir)/potions-\(look).png")
-            snapshot(menuBar([demo, low, empty, stale]), dark: dark, to: "\(dir)/menubar-\(look).png")
+            snapshot(menuBar([demo, low, empty, stale, weekly]), dark: dark, to: "\(dir)/menubar-\(look).png")
         }
         snapshot(PopoverView(store: checking), dark: dark, to: "\(dir)/popover-checking-\(name).png")
         snapshot(FloatingPotionsView(store: checking), dark: dark, to: "\(dir)/floating-checking-\(name).png")

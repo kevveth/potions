@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The menu-bar item: one tiny Potion for each Tool with a 5h Reading.
+/// The menu-bar item: one tiny Potion for each Tool with a Reading.
 struct MenuBarLabel: View {
     let store: ReadingStore
     // One per Tool: AppStorage can't be made in a loop.

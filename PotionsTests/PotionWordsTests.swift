@@ -86,9 +86,16 @@ struct PotionWordsTests {
         #expect(store.displayModel.menuBarSpokenText == "Claude 7d 0%")
     }
 
+    @Test func theMenuBarNamesTheSevenDayPotionWhenItIsLower() throws {
+        let store = try makeStore()
+        store.receive(reading(.claude, sevenDayUsed: 97))
+
+        #expect(store.displayModel.menuBarSpokenText == "Claude 7d 3%")
+    }
+
     @Test func theMenuBarSaysWhenThereAreNoReadings() throws {
         let store = try makeStore()
 
-        #expect(store.displayModel.menuBarSpokenText == "Potions: no Readings")
+        #expect(store.displayModel.menuBarSpokenText == "Potions: no limits to show")
     }
 }

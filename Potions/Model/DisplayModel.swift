@@ -127,7 +127,7 @@ extension PotionDisplay {
     }
 }
 
-/// What the menu bar shows for one Tool, usually its 5h Potion.
+/// What the menu bar shows for one Tool: whichever of its Potions is closest to empty.
 struct MenuBarPotion: Equatable, Sendable {
     var tool: Tool
     var window: Window
@@ -147,26 +147,21 @@ struct DisplayModel: Equatable, Sendable {
     /// Reading has no Windows.
     var hiddenTools: Set<Tool> = Set(Tool.allCases)
 
+    /// One per Tool with a Reading: its Potion with the lowest Level, because that Window
+    /// is the one that will stop the user first. A tie shows the 5h one. Some plans have
+    /// only a 7d Window, so a Tool never needs a 5h one to be shown.
     var menuBarPotions: [MenuBarPotion] {
-        potions
-            .filter { $0.window == .fiveHour }
-            .map { fiveHour in
-                // A 5h Level can't be used while the 7d Window reads 0%, so the
-                // tiny Potion shows the 7d one, drawn fully empty.
-                if let sevenDay = potion(fiveHour.tool, .sevenDay), sevenDay.level.readsZero {
-                    return MenuBarPotion(
-                        tool: sevenDay.tool, window: .sevenDay, level: .empty, isStale: sevenDay.isStale
-                    )
-                }
-                return MenuBarPotion(
-                    tool: fiveHour.tool, window: .fiveHour, level: fiveHour.level, isStale: fiveHour.isStale
-                )
-            }
+        Tool.allCases.compactMap { tool in
+            // `min` keeps the first of equals, and the 5h Potion comes first.
+            potions.filter { $0.tool == tool }
+                .min { $0.level.percent < $1.level.percent }
+                .map { MenuBarPotion(tool: tool, window: $0.window, level: $0.level, isStale: $0.isStale) }
+        }
     }
 
     /// What VoiceOver reads for the whole menu-bar item.
     var menuBarSpokenText: String {
-        guard !menuBarPotions.isEmpty else { return "Potions: no Readings" }
+        guard !menuBarPotions.isEmpty else { return "Potions: no limits to show" }
         return menuBarPotions.map(\.spokenText).joined(separator: ", ")
     }
 
