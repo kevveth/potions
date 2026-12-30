@@ -4,6 +4,8 @@ A glanceable display of how much of each AI coding tool's usage limits remains, 
 
 ## Language
 
+These terms are for code, tests, issues and design docs. Text people see (the app and the README) says "limits" and names Claude or Codex instead of using Reading, Tool, Window or Level.
+
 **Tool**:
 An AI coding assistant whose usage is shown: Claude (Claude Code) or Codex.
 _Avoid_: Provider, model, agent

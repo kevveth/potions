@@ -60,9 +60,9 @@ struct FloatingPotionsView: View {
 
     private func message(for state: ReadingStore.SetupState) -> String {
         switch state {
-        case .chooseTool: "Choose a Tool to show from the menu bar"
-        case .checking: "Checking for Readings…"
-        case .problems: "No Readings yet. See Potions in the menu bar"
+        case .chooseTool: "Choose what to show from the menu bar"
+        case .checking: "Checking your limits…"
+        case .problems: "Can’t see your limits yet. Click Potions in the menu bar"
         }
     }
 }

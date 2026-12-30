@@ -74,13 +74,17 @@ struct StaleTests {
 
     @Test func menuBarPotionsRefillWithoutANewReading() {
         let store = makeStore()
-        store.receive(reading(.codex, fiveHourUsed: 90, refillsIn: 5 * 60))
+        store.receive(reading(.codex, fiveHourUsed: 95, refillsIn: 5 * 60))
+        #expect(store.displayModel.menuBarPotions == [
+            MenuBarPotion(tool: .codex, window: .fiveHour, level: Level(percent: 5), isStale: false),
+        ])
 
         clock.advance(by: 5 * 60)
         store.tick()
 
         #expect(store.displayModel.menuBarPotions == [
-            MenuBarPotion(tool: .codex, window: .fiveHour, level: .full, isStale: false),
+            // The 5h Potion is full again, so the 7d one is now the lower.
+            MenuBarPotion(tool: .codex, window: .sevenDay, level: Level(percent: 90), isStale: false),
         ])
     }
 

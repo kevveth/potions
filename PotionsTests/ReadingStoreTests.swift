@@ -191,9 +191,10 @@ struct ReadingStoreTests {
     }
 
     @Test(arguments: [
-        (100.0, Window.sevenDay, "0%"), (99.5, .sevenDay, "0%"), (99, .fiveHour, "60%"),
+        (100.0, Window.sevenDay, "0%"), (99.5, .sevenDay, "0%"), (97, .sevenDay, "3%"),
+        (41, .sevenDay, "59%"), (40, .fiveHour, "60%"), (10, .fiveHour, "60%"),
     ])
-    func menuBarShowsTheSevenDayPotionWhileItsLevelReadsZero(
+    func menuBarShowsTheWindowClosestToEmpty(
         sevenDayUsed: Double, menuBarWindow: Window, menuBarText: String
     ) throws {
         let store = makeStore()
@@ -210,6 +211,38 @@ struct ReadingStoreTests {
         store.tick()
 
         #expect(store.displayModel.menuBarPotions.first?.isStale == true)
+    }
+}
+
+// MARK: - Plans with only one Window
+
+extension ReadingStoreTests {
+    /// ChatGPT Pro has no 5h limit, so Codex reports only the 7d Window.
+    @Test func menuBarShowsAToolThatOnlyHasASevenDayWindow() {
+        let store = makeStore()
+
+        store.receive(Reading(tool: .codex, windows: [
+            .sevenDay: WindowReading(percentUsed: 30, resetsAt: clock.now + 86_400),
+        ], takenAt: clock.now))
+
+        #expect(store.displayModel.menuBarPotions == [
+            MenuBarPotion(tool: .codex, window: .sevenDay, level: Level(percent: 70), isStale: false),
+        ])
+        #expect(store.displayModel.potions.map(\.window) == [.sevenDay])
+    }
+
+    @Test func menuBarGoesBackToTheFiveHourPotionOnceTheSevenDayOneRefills() {
+        let store = makeStore()
+        store.receive(reading(
+            .claude, fiveHourUsed: 40, sevenDayUsed: 95, fiveHourRefillsIn: 7200, sevenDayRefillsIn: 3600
+        ))
+        #expect(store.displayModel.menuBarPotions.first?.window == .sevenDay)
+
+        clock.advance(by: 3600)
+        store.tick()
+
+        #expect(store.displayModel.menuBarPotions.first?.window == .fiveHour)
+        #expect(store.displayModel.menuBarPotions.first?.level.percent == 60)
     }
 }
 

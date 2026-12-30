@@ -1,13 +1,13 @@
 # Potions agent instructions
 
-Potions is a macOS 14+ SwiftUI menu-bar app showing how much of the user's Claude and Codex usage limits remain, as animated potion bottles. Design: [docs/spec.md](docs/spec.md). Terms: [GLOSSARY.md](GLOSSARY.md). Build, test and render the views: [README.md](README.md).
+Potions is a macOS 14+ SwiftUI menu-bar app showing how much of the user's Claude and Codex usage limits remain, as animated potion bottles. Design: [docs/spec.md](docs/spec.md). Terms: [GLOSSARY.md](GLOSSARY.md). Build, test and render the views: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Project rules
 
 - Get usage only by running the user's own `claude` and `codex` CLIs, as docs/spec.md describes. Never read tokens, the Keychain, or credential files, and never call usage endpoints directly.
 - Never run the real `claude` or `codex` in tests. Inject a fake ProcessRunner, and use synthetic fixture JSON, never copied from real responses.
 - Keep Readings in memory only. Write no usage data to disk, and make no network requests.
-- Use the glossary's terms (Tool, Window, Potion, Level, Reading, Refill, Low, Stale, Demo mode) in code, tests, issues and commits.
+- Use the glossary's terms (Tool, Window, Potion, Level, Reading, Refill, Low, Stale, Demo mode) in code, tests, issues and commits. Text people see uses plain words instead: "limits", "Claude", "Codex".
 
 ## Agent skills
 

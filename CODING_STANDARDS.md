@@ -12,4 +12,4 @@ Why: replacing `CheckResult.toolUnavailable`/`.failed` with `CheckProblem` delet
 
 When what the popover shows depends on check results, test it across a later check too, including one held mid-run with `FakeProcessRunner.holdNextLaunch()`, not only the first.
 
-Why: "Checking for Readings…" came back on every background check, and only a test of a second check held mid-run (`LiveCodexTests.aLaterCheckKeepsTheLastProblemUntilItAnswers`) catches that.
+Why: "Checking your limits…" came back on every background check, and only a test of a second check held mid-run (`LiveCodexTests.aLaterCheckKeepsTheLastProblemUntilItAnswers`) catches that.

@@ -5,7 +5,7 @@ import SwiftUI
 struct SetupView: View {
     /// The mutually exclusive setup outcome selected by the ReadingStore.
     let state: ReadingStore.SetupState
-    /// Turns a Tool back on, from the "Choose a Tool to show" screen.
+    /// Turns a Tool back on, from the "Choose what to show" screen.
     let showTool: (Tool) -> Void
     let chooseCLI: (Tool) -> Void
     let retry: () -> Void
@@ -15,7 +15,7 @@ struct SetupView: View {
         switch state {
         case .chooseTool:
             VStack(alignment: .leading, spacing: 12) {
-                Text("Choose a Tool to show").font(.headline)
+                Text("Choose what to show").font(.headline)
                 HStack {
                     ForEach(Tool.allCases, id: \.self) { tool in
                         Button("Show \(tool.name)") { showTool(tool) }
@@ -34,7 +34,7 @@ struct SetupView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 ProgressView().controlSize(.small)
-                Text("Checking for Readings…").font(.headline)
+                Text("Checking your limits…").font(.headline)
             }
             HStack {
                 Button("Try Demo mode", action: tryDemo)
@@ -45,7 +45,7 @@ struct SetupView: View {
 
     private func problemsView(_ problems: [Tool: CheckProblem]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("No Readings yet").font(.headline)
+            Text("Can’t see your limits yet").font(.headline)
             ForEach(Tool.allCases, id: \.self) { tool in
                 if let problem = problems[tool] { problemView(problem, for: tool) }
             }
@@ -72,7 +72,7 @@ struct SetupView: View {
         case .limitsUnavailable:
             Text("\(tool.name) didn’t report usage limits for this account.")
         case .failed:
-            Text("Couldn’t get a Reading from \(tool.name).")
+            Text("Couldn’t get your limits from \(tool.name).")
         }
     }
 }
